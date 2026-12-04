@@ -24,10 +24,9 @@ SECUREBOOT_DOC_URL_QR="/usr/share/ublue-os/secure_boot_qr.png"
 
 # the installer's own name for what it installs: its first page ("Let's install nekozame os
 # now", from os-release's NAME: only here, the installed system keeps Bazzite's for ujust),
-# and the new disk's label (from system-release and the hostname: "nekozame", not "noi_bazzite")
+# and the start of the new disk's label (from system-release: "nekozame_...", not "noi_...")
 echo "nekozame" >/etc/system-release
 sed -i 's/^NAME=.*/NAME="nekozame os"/' /usr/lib/os-release
-echo localhost >/etc/hostname
 mkdir -p /usr/share/ublue-os
 curl -Lo "$SECUREBOOT_KEY" "$sbkey"
 

@@ -43,5 +43,5 @@ for _ in $(seq 50); do
     sleep 0.2
 done
 wait "$welcome"
-[ $? -eq 10 ] && { liveinst & disown; }
+[ $? -eq 10 ] && exec liveinst
 exit 0
