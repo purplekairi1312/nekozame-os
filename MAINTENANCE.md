@@ -49,3 +49,18 @@ Or pick the previous entry in the boot menu.
 ## Testing a change before users get it
 
 Push to a branch and open a pull request: it builds all three images and runs the smoke tests, without pushing anything.
+
+## The installer ISOs
+
+Each ISO is nekozame os itself, live, with the installer and the image it installs ([`installer/`](installer/)).
+
+- Built on a home server on the 1st and the 15th ([`iso/build`](iso/build), set up once with `sudo iso/install WHERE WHO`), then put on SourceForge ([`iso/publish`](iso/publish)).
+- The day after, [`torrents.yml`](.github/workflows/torrents.yml) makes a torrent of each, in the "installers" release.
+- `iso/build` needs 45 GB free where podman keeps its images, and says so when there's less. `STORAGE=/a/folder/on/a/bigger/disk` moves them.
+- After changing `installer/` or `iso/`, run `sudo iso/install` again on the server: the timer builds from its own copy.
+
+To try a change to the installer before it's merged:
+
+1. Actions → **Build ISOs** → **Run workflow**, on your branch, with only the image you need. The ISO is the run's artifact for three days.
+2. Start it in a virtual machine with UEFI and 3D acceleration, and once without 3D: there, it must show the installer alone, not a black screen.
+3. Install to an empty disk, restart, and log in.
