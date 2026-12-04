@@ -1,9 +1,23 @@
 #!/usr/bin/bash
 # the live desktop's welcome: install nekozame os, or look around first
+#   --basic: started with basic graphics, where there is no desktop to look around: the
+#   installer, restart or shut down, and it comes back when the installer closes
 if [[ ! -d /sys/firmware/efi ]]; then
     yad --undecorated --on-top --timeout=0 --button="Shut down:0" \
         --text="nekozame os needs UEFI. Turn off CSM/Legacy boot in your PC's UEFI settings, then start it again." || true
     systemctl poweroff
+fi
+if [ "${1:-}" = --basic ]; then
+    while :; do
+        yad --title="nekozame os" --text-align=center --buttons-layout=center --image=org.fedoraproject.AnacondaInstaller \
+            --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nThis is basic graphics: nekozame os's desktop needs your graphics card working,\nso here is only the installer. Nothing on this computer changes until you install.\n" \
+            --button="Install nekozame os:10" --button="Restart:20" --button="Shut down:30"
+        case $? in
+            10) liveinst; while pgrep -x anaconda >/dev/null || pgrep -f anaconda-webui >/dev/null; do sleep 2; done ;;
+            20) systemctl reboot; sleep 30 ;;
+            30) systemctl poweroff; sleep 30 ;;
+        esac
+    done
 fi
 yad --on-top --title="nekozame os" --text-align=center --buttons-layout=center --image=org.fedoraproject.AnacondaInstaller \
     --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nThis is nekozame os, running from the USB stick: look around, then install it.\nNothing on this computer changes until you do.\n" \

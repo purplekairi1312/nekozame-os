@@ -9,7 +9,8 @@ dnf -qy versionlock clear
 dnf -qy versionlock add quickshell dms
 dnf install -qy --enable-repo=fedora-cisco-openh264 --allowerasing firefox anaconda-live libblockdev-{btrfs,lvm,dm}
 mkdir -p /var/lib/rpm-state  # for Anaconda's web interface
-dnf install -qy --setopt=install_weak_deps=0 qrencode yad
+# cage: what shows the installer with basic graphics (nekozame-live-session)
+dnf install -qy --setopt=install_weak_deps=0 qrencode yad cage
 
 imageref="$(podman images --format '{{ index .Names 0 }}\n' 'nekozame*' | head -1)"
 imageref="${imageref##*://}"

@@ -1,0 +1,10 @@
+#!/usr/bin/bash
+# the live user's session. nekozame os's desktop (niri) needs a working graphics driver;
+# started with "basic graphics" (nomodeset) there is none, and it would stay black. Then:
+# only the installer, drawn by the processor (cage, without a graphics driver).
+if grep -qw nomodeset /proc/cmdline; then
+    export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
+    export MOZ_ENABLE_WAYLAND=1 LIBGL_ALWAYS_SOFTWARE=1
+    exec cage -s -- /usr/bin/nekozame-live --basic
+fi
+exec niri-session

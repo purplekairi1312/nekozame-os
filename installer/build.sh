@@ -52,7 +52,8 @@ ExecStart=/usr/libexec/nekozame-liveuser
 WantedBy=multi-user.target
 UNIT
 systemctl enable nekozame-liveuser.service
-printf '\n[initial_session]\nuser = "liveuser"\ncommand = "niri-session"\n' >>/etc/greetd/config.toml
+# (nekozame-live-session: niri, or with basic graphics just the installer)
+printf '\n[initial_session]\nuser = "liveuser"\ncommand = "/usr/libexec/nekozame-live-session"\n' >>/etc/greetd/config.toml
 # the installer and anything else it asks for, without a password prompt
 cat >/etc/polkit-1/rules.d/49-nekozame-live.rules <<'JS'
 polkit.addRule(function (action, subject) {
@@ -104,4 +105,6 @@ if [ "$(rpm -q quickshell dms 2>/dev/null || true)" != "$desktop_before" ]; then
     echo "  after:  $(rpm -q quickshell dms 2>/dev/null)" >&2
     exit 1
 fi
+# basic graphics has its own small session
+command -v cage >/dev/null || { echo "no cage: basic graphics would have nothing to show the installer in" >&2; exit 1; }
 dnf clean all
