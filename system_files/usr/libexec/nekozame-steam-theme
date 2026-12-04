@@ -108,7 +108,13 @@ def hand_over_stylesheets(ws_url):
         evaluate(ws_url, "window.__nekozameCopy(%s, %s)" % (json.dumps(href), json.dumps(CDN[href])))
 
 
+NEED = ("(window.__nekozame ? (window.__nekozameUnreadable ? "
+        "window.__nekozameUnreadable().length : 0) : -1)")
+RECHECK = 5  # seconds before a page that already has nekozame is looked at again
+
+
 def main():
+    settled = {}  # pages that have everything: id -> (address, when it was last looked at)
     while True:
         # steam opens its debugging port when this file is there
         if os.path.isdir(STEAM):
@@ -120,22 +126,36 @@ def main():
             script = open(JS).read() if os.path.exists(JS) else ""
             with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=3) as r:
                 targets = json.load(r)
+            now = time.monotonic()
+            here = set()
             for t in targets:
                 if steam_page(t) and t.get("webSocketDebuggerUrl"):
+                    ws, url = t["webSocketDebuggerUrl"], t.get("url", "")
+                    page = t.get("id") or ws
+                    here.add(page)
+                    # a page that has it all is left alone for a few seconds (asking every
+                    # page every second kept the deck's processor busy for nothing); a new
+                    # page, or one that went somewhere else, is done at once
+                    was = settled.get(page)
+                    if was and was[0] == url and now - was[1] < RECHECK:
+                        continue
+                    settled.pop(page, None)
                     try:
-                        ws = t["webSocketDebuggerUrl"]
-                        evaluate(ws, STYLE % json.dumps(css))
-                        # what the page still needs: -1 the script, more than 0 stylesheets
-                        need = evaluate(ws, "window.__nekozame ? (window.__nekozameUnreadable ? "
-                                            "window.__nekozameUnreadable().length : 0) : -1", answer=True)
+                        # the colours in, and what the page still needs: -1 the script,
+                        # more than 0 stylesheets
+                        need = evaluate(ws, "(%s, %s)" % (STYLE % json.dumps(css), NEED), answer=True)
                         if need == -1 and script:
                             evaluate(ws, script)
-                        if need != 0 and t.get("url", "").startswith("https://"):
+                        if need != 0 and url.startswith("https://"):
                             hand_over_stylesheets(ws)
+                        if need == 0:
+                            settled[page] = (url, now)
                     except OSError:
                         pass
+            for page in set(settled) - here:
+                del settled[page]
         except (OSError, ValueError):
-            pass  # steam isn't running (yet)
+            settled.clear()  # steam isn't running (yet)
         time.sleep(1)  # new pages (the store) get nekozame within a second
 
 
