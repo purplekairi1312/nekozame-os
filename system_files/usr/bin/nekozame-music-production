@@ -42,7 +42,7 @@ if [ -e "$HOME/.local/bin/renoise" ]; then had+=("$RENOISE"); fi
 if is_layered ardour9; then had+=("$ARDOUR"); fi
 if is_layered lmms; then had+=("$LMMS"); fi
 sel=$(IFS=,; echo "${had[*]+"${had[*]}"}")
-mapfile -t daws < <(gum choose --no-limit --header "DAWs (tab to pick, enter when done):" \
+mapfile -t daws < <(gum choose --no-limit --header "DAWs (Tab picks, Enter confirms)" \
     ${sel:+--selected="$sel"} "$BITWIG" "$REAPER" "$RENOISE" "$ARDOUR" "$LMMS")
 picked() { printf '%s\n' "${daws[@]+"${daws[@]}"}" | grep -qxF "$1"; }
 
@@ -61,7 +61,7 @@ while IFS=$'\t' read -r name fmt pkgs summary; do
 done < "$CAT"
 sel=$(IFS=,; echo "${pre[*]+"${pre[*]}"}")
 mapfile -t chosen < <(printf '%s\n' "$EVERYTHING" "${lines[@]}" | gum filter --no-limit --height 25 \
-    --header "Plugins and audio apps (type to search, tab to pick, enter when done):" \
+    --header "Plugins and audio apps (type to search, Tab picks, Enter confirms)" \
     --placeholder "synth, reverb, guitar, drum, clap..." ${sel:+--selected="$sel"})
 
 want=(yabridge)  # microsoft windows plugins, with wine from the image
@@ -90,7 +90,7 @@ while read -r p; do
 done < <(managed | sort -u)
 if [ ${#add[@]} -gt 0 ] || [ ${#remove[@]} -gt 0 ]; then
     [ -e /etc/yum.repos.d/nekozame-audinux.repo ] || sudo install -m0644 "$D/audinux.repo" /etc/yum.repos.d/nekozame-audinux.repo
-    echo "adding ${#add[@]} packages, removing ${#remove[@]}. this can take a while."
+    echo "Adding ${#add[@]} packages, removing ${#remove[@]}. It can take a while."
     sudo rpm-ostree install --idempotent --allow-inactive "${add[@]}" "${remove[@]}"
     need_reboot=1
 fi
@@ -100,7 +100,7 @@ if picked "$BITWIG"; then
     # the linux installer is a self-contained .deb: unpack its /opt/bitwig-studio
     ver=$(curl -fsSL -A Mozilla/5.0 https://www.bitwig.com/download/ \
         | grep -o -E 'Bitwig%20Studio/[0-9.]+/installer_linux' | head -1 | cut -d/ -f2)
-    [ -n "$ver" ] || { echo "couldn't find bitwig's latest version" >&2; exit 1; }
+    [ -n "$ver" ] || { echo "Couldn't find Bitwig's latest version" >&2; exit 1; }
     if [ "$(cat "$OPT/bitwig-studio/.version" 2>/dev/null)" != "$ver" ]; then
         tmp=$(mktemp -d)
         curl -fL -A Mozilla/5.0 -o "$tmp/bitwig.deb" "https://www.bitwig.com/dl/Bitwig%20Studio/$ver/installer_linux/"
@@ -123,13 +123,13 @@ PY
         rm -rf "$tmp"
     fi
     ln -sf "$OPT/bitwig-studio/bitwig-studio" "$HOME/.local/bin/bitwig-studio"
-    echo "bitwig studio $ver"
+    echo "Bitwig Studio $ver"
 fi
 
 if picked "$REAPER"; then
     url=$(curl -fsSL -A Mozilla/5.0 https://www.reaper.fm/download.php \
         | grep -o -E 'files/[0-9.x]+/reaper[0-9a-z_]*_linux_x86_64\.tar\.xz' | head -1)
-    [ -n "$url" ] || { echo "couldn't find reaper's latest version" >&2; exit 1; }
+    [ -n "$url" ] || { echo "Couldn't find Reaper's latest version" >&2; exit 1; }
     if [ "$(cat "$OPT/REAPER/.nekozame-url" 2>/dev/null)" != "$url" ]; then
         tmp=$(mktemp -d)
         curl -fL -A Mozilla/5.0 -o "$tmp/reaper.tar.xz" "https://www.reaper.fm/$url"
@@ -139,14 +139,14 @@ if picked "$REAPER"; then
         rm -rf "$tmp"
     fi
     ln -sf "$OPT/REAPER/reaper" "$HOME/.local/bin/reaper"
-    echo "reaper (${url##*/})"
+    echo "Reaper (${url##*/})"
 fi
 
 if picked "$RENOISE" && [ ! -e "$HOME/.local/bin/renoise" ]; then
-    echo "renoise: download the linux tarball (demo or your full version) from renoise.com"
+    echo "Renoise: download its Linux tarball from renoise.com"
     tar_=$(gum input --placeholder "path to Renoise_*_Linux_x86_64.tar.gz (empty: skip)")
     if [ -n "$tar_" ]; then
-        [ -f "$tar_" ] || { echo "no such file: $tar_" >&2; exit 1; }
+        [ -f "$tar_" ] || { echo "No such file: $tar_" >&2; exit 1; }
         top=$(tar -tzf "$tar_" | head -1 | cut -d/ -f1)
         rm -rf "${OPT:?}/$top"; tar -xzf "$tar_" -C "$OPT"
         bin=$(find "$OPT/$top" -maxdepth 1 -type f -name 'renoise*' -perm -u+x | head -1)
@@ -154,7 +154,7 @@ if picked "$RENOISE" && [ ! -e "$HOME/.local/bin/renoise" ]; then
         icon=$(find "$OPT/$top" -name 'renoise.png' | head -1)
         printf '[Desktop Entry]\nType=Application\nName=Renoise\nExec=%s %%f\nIcon=%s\nCategories=AudioVideo;Audio;\n' \
             "$HOME/.local/bin/renoise" "${icon:-audio-x-generic}" > "$HOME/.local/share/applications/renoise.desktop"
-        echo "renoise: $bin"
+        echo "Renoise: $bin"
     fi
 fi
 
@@ -162,7 +162,7 @@ fi
 ### by the native ones. settings stay (bitwig keeps them in ~/.BitwigStudio)
 old=$(flatpak list --app --columns=application 2>/dev/null \
     | grep -x -E 'com.bitwig.BitwigStudio|fm.reaper.Reaper|org.ardour.Ardour|io.lmms.LMMS|studio.kx.carla' || true)
-if [ -n "$old" ] && gum confirm "Remove the Flatpak versions ($(echo $old)) and their Flatpak plugins? The native ones replace them."; then
+if [ -n "$old" ] && gum confirm "Remove the Flatpak versions ($(echo $old))? The native ones replace them"; then
     if echo "$old" | grep -q org.ardour.Ardour; then  # keep ardour's settings
         for c in "$HOME"/.var/app/org.ardour.Ardour/config/ardour*; do
             if [ -e "$c" ] && [ ! -e "$HOME/.config/${c##*/}" ]; then cp -a "$c" "$HOME/.config/"; fi
@@ -188,6 +188,6 @@ elif [ ! -e "$HOME/.config/yabridgectl/config.toml" ]; then
 fi
 
 echo
-echo "done."
-if [ -n "${need_reboot:-}" ]; then echo "reboot for the new packages (systemctl reboot)."; fi
-echo "microsoft windows plugins: install them with wine, then: yabridgectl sync"
+echo "Done"
+if [ -n "${need_reboot:-}" ]; then echo "Restart to use the new packages."; fi
+echo "Microsoft Windows plugins: install them with Wine, then run yabridgectl sync"

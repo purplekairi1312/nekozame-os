@@ -7,11 +7,11 @@ S=/usr/share/nekozame-os
 force=; [ "${1:-}" = --force ] && force=1
 ok() { echo "  ✓ $*"; }
 put() {  # put SOURCE TARGET
-    if [ -z "$force" ] && [ -e "$2" ]; then echo "  · ${2/#$HOME/~} is yours, kept"; return; fi
+    if [ -z "$force" ] && [ -e "$2" ]; then echo "  · ${2/#$HOME/~} kept"; return; fi
     mkdir -p "$(dirname "$2")" && cp "$1" "$2" && ok "${2/#$HOME/~}"
 }
 write() {  # write TARGET (text on stdin)
-    if [ -z "$force" ] && [ -e "$1" ]; then echo "  · ${1/#$HOME/~} is yours, kept"; cat >/dev/null; return; fi
+    if [ -z "$force" ] && [ -e "$1" ]; then echo "  · ${1/#$HOME/~} kept"; cat >/dev/null; return; fi
     mkdir -p "$(dirname "$1")" && cat > "$1" && ok "${1/#$HOME/~}"
 }
 

@@ -18,10 +18,10 @@ context.properties = {
 CONF
         ;;
     status)
-        if [ -e "$F" ]; then echo "latency: normal"; else echo "latency: low"; fi
-        echo "realtime priority: $(ulimit -r)"
+        if [ -e "$F" ]; then echo "Latency: normal"; else echo "Latency: low"; fi
+        echo "Realtime priority: $(ulimit -r)"
         exit 0 ;;
     *) echo "usage: nekozame-audio [low|normal|status]" >&2; exit 2 ;;
 esac
 systemctl --user restart pipewire pipewire-pulse wireplumber
-echo "latency: $1"
+echo "Latency: $1"

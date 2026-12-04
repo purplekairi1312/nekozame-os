@@ -15,7 +15,7 @@ unit=""
 for u in app-dev.lizardbyte.app.Sunshine.service sunshine.service; do
     if [ -e "/usr/lib/systemd/user/$u" ]; then unit=$u; break; fi
 done
-[ -n "$unit" ] || { echo "no sunshine in this image" >&2; exit 1; }
+[ -n "$unit" ] || { echo "Sunshine isn't installed" >&2; exit 1; }
 
 # stop the flatpak and brew ones; bazzite's flatpak unit in ~/.config would shadow ours
 systemctl --user disable --now app-dev.lizardbyte.app.Sunshine.service homebrew.sunshine.service \
@@ -58,7 +58,7 @@ fi
 # run from boot, not only while logged in
 # (polkit lets you do it yourself in most sessions; sudo only when there's a terminal)
 loginctl enable-linger "$USER" 2>/dev/null || { [ -t 0 ] && sudo loginctl enable-linger "$USER"; } \
-    || echo "  sunshine runs while you're logged in (not from boot)"
+    || echo "  Sunshine runs only while logged in"
 systemctl --user enable --now "$unit"
 
 # nekozame-setup asks this itself
@@ -69,5 +69,5 @@ fi
 
 ip=$(tailscale ip -4 2>/dev/null | head -1 || true)
 [ -n "$ip" ] || ip="<tailscale ip>"
-echo "sunshine is on. moonlight: $ip"
-echo "web ui: https://$ip:47990"
+echo "Sunshine is on. Moonlight: $ip"
+echo "Web UI: https://$ip:47990"

@@ -14,4 +14,4 @@ for r in dms danklinux; do
         "https://copr.fedorainfracloud.org/coprs/avengemedia/$r/repo/fedora-$f/avengemedia-$r-fedora-$f.repo"
 done
 sudo rpm-ostree install niri dms xdg-desktop-portal-gnome
-echo "done. reboot, then pick niri at the login screen"
+echo "Done. Restart, then pick niri at the login screen."

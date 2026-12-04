@@ -6,7 +6,7 @@ set -euo pipefail
 
 API=https://api.github.com/repos/imputnet/helium-linux/releases/latest
 ver=$(curl -fsSL "$API" | jq -r .tag_name)
-[ -n "$ver" ] && [ "$ver" != null ] || { echo "couldn't find the latest helium release" >&2; exit 1; }
+[ -n "$ver" ] && [ "$ver" != null ] || { echo "Couldn't find the latest Helium release" >&2; exit 1; }
 name="helium-${ver}-x86_64_linux"
 opt="$HOME/.local/opt"
 
@@ -25,4 +25,4 @@ ln -sf "$opt/helium/helium-wrapper" "$HOME/.local/bin/helium"
 cp "$opt/helium/product_logo_256.png" "$HOME/.local/share/icons/hicolor/256x256/apps/helium.png"
 sed "s|^Exec=helium|Exec=$HOME/.local/bin/helium|" "$opt/helium/helium.desktop" \
     > "$HOME/.local/share/applications/helium.desktop"
-echo "helium $ver installed"
+echo "Helium $ver installed"
