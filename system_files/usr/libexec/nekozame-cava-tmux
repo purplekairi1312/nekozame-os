@@ -75,8 +75,11 @@ def main():
         return
     with tempfile.NamedTemporaryFile("w", suffix=".conf", delete=False) as f:
         f.write(CONF)
+    # tmux's socket: nothing is started to ask while there's no tmux at all (a deck in game
+    # mode never has one: it was a program started every five seconds for nothing)
+    socket = os.path.join(os.environ.get("TMUX_TMPDIR") or "/tmp", f"tmux-{os.getuid()}", "default")
     while True:
-        if tmux("list-sessions").returncode == 0:
+        if os.path.exists(socket) and tmux("list-sessions").returncode == 0:
             listen(f.name)
         time.sleep(5)
 

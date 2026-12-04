@@ -1628,6 +1628,7 @@ def steam_watch():
             # every 10 minutes, apart from steam: boxes for new covers
             boxes, last = threading.Thread(target=new_boxes, daemon=True), time.time()
             boxes.start()
+        ready = ""
         try:
             added = load_state()
             if added:
@@ -1648,7 +1649,8 @@ def steam_watch():
                     say(f"emulation collections back in steam ({len(added)} games)")
         except (OSError, ValueError, StopIteration, KeyError):
             pass  # steam isn't up (yet)
-        time.sleep(10)
+        # once they're in, steam is only asked now and then (a restart of it takes them out)
+        time.sleep(30 if str(ready or "").startswith("done") else 10)
 
 
 def load_state():
