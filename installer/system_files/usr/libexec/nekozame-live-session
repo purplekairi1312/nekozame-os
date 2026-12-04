@@ -15,8 +15,8 @@ basic() {
 }
 grep -qw nomodeset /proc/cmdline && basic
 
-# niri starts either way, with no screen when it can't draw: five seconds without one, and
-# it's stopped
+# niri starts either way, with no screen when it can't draw: ten seconds without one (a
+# slow monitor or TV wakes in less), and it's stopped
 rm -f "$seen"
 (
     none=0
@@ -27,7 +27,7 @@ rm -f "$seen"
         out="$(NIRI_SOCKET="$sock" niri msg --json outputs 2>/dev/null)" || continue
         if [ "$out" != "{}" ]; then touch "$seen"; exit 0; fi
         none=$((none + 1))
-        if [ "$none" -ge 5 ]; then systemctl --user stop niri.service; exit 0; fi
+        if [ "$none" -ge 10 ]; then systemctl --user stop niri.service; exit 0; fi
     done
 ) &
 watch=$!
