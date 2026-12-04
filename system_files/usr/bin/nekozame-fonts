@@ -38,9 +38,9 @@ get() {  # get NAME: the font's files, once (the regular, bold and mono ones; no
     local name="${ARCHIVE[$1]}" dir="$FONTS/${ARCHIVE[$1]}"
     [ -n "$(ls "$dir" 2>/dev/null)" ] && return 0
     mkdir -p "$dir"
-    echo "  downloading $name (Nerd Font)..."
+    echo "  Downloading $name…"
     curl -fsSL "$RELEASE/$name.tar.xz" | tar -xJ -C "$dir" --wildcards --no-anchored \
-        '*NerdFont-*' '*NerdFontMono-*' 2>/dev/null || { rm -rf "$dir"; echo "  $name didn't download"; return 1; }
+        '*NerdFont-*' '*NerdFontMono-*' 2>/dev/null || { rm -rf "$dir"; echo "  Couldn't download $name"; return 1; }
     fc-cache -f "$FONTS" >/dev/null 2>&1 || true
 }
 
@@ -119,7 +119,7 @@ apply() {  # apply INTERFACE CODE
     mkdir -p "$(dirname "$STATE")" && printf 'interface=%s\ncode=%s\n' "$ui" "$code" > "$STATE"
     local shown="$ui_family"
     [ -n "$shown" ] || shown="the system's own"
-    ok "interface: $shown; code: $code_family (apps already open: once restarted)"
+    ok "Interface: $shown. Code: $code_family. Open apps change after a restart"
 }
 
 if [ $# -eq 2 ]; then
@@ -135,7 +135,7 @@ now_ui=system now_code=jetbrains
 echo; pink "▸ The interface font: apps and the bar"
 picture "$PICTURES/interface.png"
 declare -A UI_LABEL=([system]="System's own (recommended)" [opendyslexic]="OpenDyslexic" [opendyslexicalt]="OpenDyslexic Alt")
-pick=$(gum choose --header "Which font for the interface?" --selected="${UI_LABEL[$now_ui]}" \
+pick=$(gum choose --header "Interface font" --selected="${UI_LABEL[$now_ui]}" \
     "${UI_LABEL[system]}" "${UI_LABEL[opendyslexic]}" "${UI_LABEL[opendyslexicalt]}") || exit 0
 ui=system
 for k in opendyslexic opendyslexicalt; do [ "$pick" = "${UI_LABEL[$k]}" ] && ui=$k; done
@@ -144,7 +144,7 @@ echo; pink "▸ The code font: the terminal and editors"
 picture "$PICTURES/code.png"
 declare -A CODE_LABEL=([jetbrains]="JetBrains Mono (recommended)" [firacode]="FiraCode" [hack]="Hack"
                        [opendyslexic]="OpenDyslexic Mono")
-pick=$(gum choose --header "Which font for code?" --selected="${CODE_LABEL[$now_code]}" \
+pick=$(gum choose --header "Code font" --selected="${CODE_LABEL[$now_code]}" \
     "${CODE_LABEL[jetbrains]}" "${CODE_LABEL[firacode]}" "${CODE_LABEL[hack]}" "${CODE_LABEL[opendyslexic]}") || exit 0
 code=jetbrains
 for k in "${!CODE_LABEL[@]}"; do [ "$pick" = "${CODE_LABEL[$k]}" ] && code=$k; done

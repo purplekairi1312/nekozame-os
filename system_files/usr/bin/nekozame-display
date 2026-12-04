@@ -47,7 +47,7 @@ for name, o in json.load(sys.stdin).items():
         " ".join(f"{r / 1000:.3f}" for r in rates), o["vrr_supported"], o["vrr_enabled"],
         (o["logical"] or {}).get("scale", 1), scale)))
 ')
-[ -n "$screens" ] || { echo "niri sees no screens"; exit 1; }
+[ -n "$screens" ] || { echo "No screens found"; exit 1; }
 
 blocks=""
 while IFS='|' read -r ident what res rates vrr_ok vrr_on now suggested; do
@@ -60,23 +60,23 @@ while IFS='|' read -r ident what res rates vrr_ok vrr_on now suggested; do
         choices="$choices$c
 "
     done
-    scale=$(printf '%s' "$choices" | gum choose --header "Scale (everything bigger; now $now):" --selected="$sel")
+    scale=$(printf '%s' "$choices" | gum choose --header "Scale (now $now)" --selected="$sel")
     scale="${scale%% *}"
     # refresh rate: the highest unless you pick another
     top="${rates%% *}"
-    rate=$(printf '%s Hz\n' $rates | gum choose --header "Refresh rate at $res:" --selected="$top Hz")
+    rate=$(printf '%s Hz\n' $rates | gum choose --header "Refresh rate at $res" --selected="$top Hz")
     rate="${rate%% *}"
     vrr=false
     if [ "$vrr_ok" = True ]; then
         [ "$vrr_on" = True ] && d=true || d=false
-        gum confirm --default=$d "Variable refresh rate? Smoother games, no tearing (a few screens flicker with it: then turn it off here)" && vrr=true
+        gum confirm --default=$d "Variable refresh rate? Some screens flicker with it" && vrr=true
     fi
     blocks="$blocks
 output \"$ident\" {
     mode \"$res@$rate\"
     scale $scale$( [ "$vrr" = true ] && printf '\n    variable-refresh-rate' )
 }"
-    ok "scale $scale, $rate Hz$( [ "$vrr" = true ] && echo ", variable refresh")"
+    ok "Scale $scale, $rate Hz$( [ "$vrr" = true ] && echo ", variable refresh")"
 done <<< "$screens"
 
 # into outputs.kdl: these screens' old blocks out, the new ones in; other screens (not
@@ -108,7 +108,7 @@ text = "\n".join(out).rstrip("\n")
 open(path, "w").write((text + "\n" if text else "") + "\n// nekozame-display" + new + "\n")
 EOF
 niri validate >/dev/null 2>&1 || {
-    echo "  niri didn't take it: the old file is back"; [ -f "$OUTPUTS.bak" ] && cp "$OUTPUTS.bak" "$OUTPUTS"; exit 1; }
+    echo "  niri refused it. Nothing changed."; [ -f "$OUTPUTS.bak" ] && cp "$OUTPUTS.bak" "$OUTPUTS"; exit 1; }
 
 # the mouse pointer: its size in niri (everywhere), with the scale on top. the sizes the
 # cursor theme comes in, so it stays sharp. in dms's cursor file (its settings use it too)
@@ -118,7 +118,7 @@ theme="${theme:-nekozame-cursors}"
 now=$(sed -n 's/^ *xcursor-size \([0-9]*\)/\1/p' "$CURSOR" 2>/dev/null)
 now="${now:-24}"
 case "$now" in 24|32) sel="32 (suggested)" ;; *) sel="$now" ;; esac
-size=$(printf '%s\n' 24 "32 (suggested)" 48 64 | gum choose --header "Pointer size (now $now):" --selected="$sel")
+size=$(printf '%s\n' 24 "32 (suggested)" 48 64 | gum choose --header "Pointer size (now $now)" --selected="$sel")
 size="${size%% *}"
 [ -f "$CURSOR" ] && cp "$CURSOR" "$CURSOR.bak"
 printf '// nekozame-display\ncursor {\n    xcursor-theme "%s"\n    xcursor-size %s\n}\n' "$theme" "$size" > "$CURSOR"
@@ -140,9 +140,9 @@ if niri validate >/dev/null 2>&1; then
     printf '# the mouse pointer, for apps that draw their own (nekozame-display)\nXCURSOR_THEME=%s\nXCURSOR_SIZE=%s\n' "$theme" "$size" > "$envd/60-nekozame-cursor.conf"
     systemctl --user set-environment XCURSOR_THEME="$theme" XCURSOR_SIZE="$size" 2>/dev/null || true
     dbus-update-activation-environment --systemd XCURSOR_THEME XCURSOR_SIZE 2>/dev/null || true
-    ok "$theme at $size, in every app (the ones already open: once restarted)"
+    ok "Pointer size $size. Open apps change after a restart"
 else
-    echo "  niri didn't take it: the old one is back"
+    echo "  niri refused it. Nothing changed."
     if [ -f "$CURSOR.bak" ]; then cp "$CURSOR.bak" "$CURSOR"; else rm -f "$CURSOR"; fi
 fi
 
@@ -152,15 +152,15 @@ if dms ipc call settings get density >/dev/null 2>&1; then
     cur=$(dms ipc call settings get density | tr -d '"')
     SP="Spacious" CO="Comfortable (dms's own)" CM="Compact" DE="Dense"
     case "$cur" in spacious) sel=$SP ;; compact) sel=$CM ;; dense) sel=$DE ;; *) sel=$CO ;; esac
-    case "$(gum choose --header "Spacing in the bar and its popups:" --selected="$sel" "$SP" "$CO" "$CM" "$DE")" in
+    case "$(gum choose --header "Bar spacing" --selected="$sel" "$SP" "$CO" "$CM" "$DE")" in
         "$SP") d=spacious ;; "$CM") d=compact ;; "$DE") d=dense ;; *) d=comfortable ;; esac
     dms ipc call settings set density "$d" >/dev/null
     cur=$(dms ipc call settings get fontScale)
     sel=$(python3 -c "print(f'{round(float($cur) * 100)}%')")
     case " 90% 100% 110% 125% 150% " in *" $sel "*) ;; *) sel="100%" ;; esac
-    f=$(printf '%s\n' 90% 100% 110% 125% 150% | gum choose --header "Text in the bar and its popups:" --selected="$sel")
+    f=$(printf '%s\n' 90% 100% 110% 125% 150% | gum choose --header "Bar text size" --selected="$sel")
     dms ipc call settings set fontScale "$(python3 -c "print(${f%\%} / 100)")" >/dev/null
-    ok "$d, text at $f"
+    ok "$d, text $f"
 else
     echo "  dms isn't running: the bar's size is in its settings, under Bar"
 fi
