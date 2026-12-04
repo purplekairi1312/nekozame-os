@@ -321,7 +321,7 @@ class Keyboard:
                 on = (r, c) == (self.row, self.col)
                 special_on = (k == "shift" and self.shift)
                 look.panel(rect, PINK if on else RAISED if not special_on else SOFT, None, radius=12)
-                look.label(k, look.mid if len(k) == 1 else look.text, DEEP if on or special_on else WHITE,
+                look.label(k if len(k) == 1 else k.capitalize(), look.mid if len(k) == 1 else look.text, DEEP if on or special_on else WHITE,
                            (rect.centerx, rect.y + int(16 * look.s)), center=True)
         look.hint(f"A: type   X: delete   B: back   Start: {'connect' if self.done == 'connect' else 'done'}")
 
@@ -547,7 +547,7 @@ class Nas(Rows):
             on = i == self.focus
             if key == "go":
                 look.panel(r, PINK if on else PANEL, PINK if on else None)
-                label = {"mounting": "mounting…", None: name}.get(self.state, name)
+                label = {"mounting": "Mounting…", None: name}.get(self.state, name)
                 look.label(label, look.mid, DEEP if on else WHITE, (r.centerx, r.y + int(13 * look.s)), center=True)
                 continue
             look.panel(r, RAISED if on else PANEL, PINK if on else None)
