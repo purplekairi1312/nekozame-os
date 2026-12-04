@@ -1,26 +1,29 @@
 #!/usr/bin/bash
-# the live desktop's welcome: install nekozame os, or look around first
-#   --basic: started with basic graphics, where there is no desktop to look around: the
-#   installer, restart or shut down, and it comes back when the installer closes
+# the live desktop's welcome: install nekozame os, or try it first
+#   --basic: basic graphics, where there is no desktop to try: install, restart or shut
+#   down, and it comes back when the installer closes
 if [[ ! -d /sys/firmware/efi ]]; then
     yad --undecorated --on-top --timeout=0 --button="Shut down:0" \
-        --text="nekozame os needs UEFI. Turn off CSM/Legacy boot in your PC's UEFI settings, then start it again." || true
+        --text="nekozame os needs UEFI.\nTurn off CSM or Legacy boot in your PC's settings, then start again." || true
     systemctl poweroff
 fi
 if [ "${1:-}" = --basic ]; then
+    # the installer opens its window with the session's settings as systemd has them, and
+    # only niri puts them there
+    systemctl --user import-environment WAYLAND_DISPLAY MOZ_ENABLE_WAYLAND LIBGL_ALWAYS_SOFTWARE
     while :; do
         yad --title="nekozame os" --text-align=center --buttons-layout=center --image=org.fedoraproject.AnacondaInstaller \
-            --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nThe graphics card isn't working here (basic graphics, or no driver for it), and\nnekozame os's desktop needs it: so this is only the installer. Installed, the\ndesktop needs it working too. Nothing on this computer changes until you install.\n" \
-            --button="Install nekozame os:10" --button="Restart:20" --button="Shut down:30"
+            --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nBasic graphics: you can install, but not try the desktop.\n" \
+            --button="Install:10" --button="Restart:20" --button="Shut down:30"
         case $? in
-            10) liveinst; while pgrep -x anaconda >/dev/null || pgrep -f anaconda-webui >/dev/null; do sleep 2; done ;;
+            10) liveinst; while pgrep -x anaconda >/dev/null; do sleep 2; done ;;
             20) systemctl reboot; sleep 30 ;;
             30) systemctl poweroff; sleep 30 ;;
         esac
     done
 fi
 yad --on-top --title="nekozame os" --text-align=center --buttons-layout=center --image=org.fedoraproject.AnacondaInstaller \
-    --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nThis is nekozame os, running from the USB stick: look around, then install it.\nNothing on this computer changes until you do.\n" \
-    --button="Install nekozame os:10" --button="Look around first:0"
+    --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nTry it from this USB stick, or install it.\n" \
+    --button="Install:10" --button="Try it first:0"
 [ $? -eq 10 ] && { liveinst & disown; }
 exit 0

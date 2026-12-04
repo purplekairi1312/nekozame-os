@@ -22,7 +22,12 @@ SECUREBOOT_KEY="/usr/share/ublue-os/sb_pubkey.der"
 SECUREBOOT_DOC_URL="https://docs.bazzite.gg/sb"
 SECUREBOOT_DOC_URL_QR="/usr/share/ublue-os/secure_boot_qr.png"
 
-echo "nekozame os installer ($imageref)" >/etc/system-release
+# the installer's own name for what it installs: its first page ("Let's install nekozame os
+# now", from os-release's NAME: only here, the installed system keeps Bazzite's for ujust),
+# and the new disk's label (from system-release and the hostname: "nekozame", not "noi_bazzite")
+echo "nekozame" >/etc/system-release
+sed -i 's/^NAME=.*/NAME="nekozame os"/' /usr/lib/os-release
+echo localhost >/etc/hostname
 mkdir -p /usr/share/ublue-os
 curl -Lo "$SECUREBOOT_KEY" "$sbkey"
 
@@ -31,12 +36,12 @@ cat <<KS >>/usr/share/anaconda/interactive-defaults.ks
 mkdir -p /tmp/anacoda_custom_logs
 %end
 
-# a BitLocker partition can stop the install: say so first
-%pre --erroronfail --log=/tmp/anacoda_custom_logs/detect_bitlocker.log
+# a BitLocker partition can stop the install: say so first (only Cancel stops it)
+%pre --log=/tmp/anacoda_custom_logs/detect_bitlocker.log
 if lsblk -o FSTYPE --json | jq -e '.blockdevices | map(select(.fstype == "BitLocker")) | . != []' >/dev/null; then
-    run0 --user=liveuser yad --on-top --button="Continue anyway:0" --button="Cancel:10" \
-        --text="A Windows BitLocker partition is on this machine, and it can stop the install.\nUnplug its drive, or turn BitLocker off in Windows first." ||
-        { pkill liveinst; exit 0; }
+    /usr/libexec/nekozame-live-yad --on-top --title="nekozame os" --button="Continue anyway:0" --button="Cancel:10" \
+        --text="Windows BitLocker is on, and the install can fail.\nTurn it off in Windows first, or unplug that drive."
+    [ \$? -ne 10 ] || pkill liveinst
 fi
 %end
 
@@ -45,8 +50,8 @@ rm -rf /mnt/sysroot/boot/efi/EFI/fedora
 %end
 
 %onerror
-run0 --user=liveuser yad --timeout=0 --text-info --no-buttons --width=600 --height=400 \
-    --text="The install went wrong. The log is below: please open an issue on nekozame os's repository with it." \
+/usr/libexec/nekozame-live-yad --timeout=0 --text-info --title="nekozame os" --button="Close:0" --width=600 --height=400 \
+    --text="The install failed. Please report it with this log:" \
     < /tmp/anaconda.log
 %end
 
@@ -82,8 +87,8 @@ KS
 cat <<KS >/usr/share/anaconda/post-scripts/secureboot-docs.ks
 %post --nochroot --log=/tmp/anacoda_custom_logs/secureboot-docs.log
 LC_ALL=C mokutil -t "$SECUREBOOT_KEY" | grep -q "is already in the enrollment request" && \
-    run0 --user=liveuser yad --timeout=0 --on-top --button=OK:0 --image="$SECUREBOOT_DOC_URL_QR" \
-        --text="<b>Secure boot's key is added.</b>\nOn the next start, a blue screen asks to enroll it: pick Enroll MOK, and type\nuniversalblue as the password. The details: $SECUREBOOT_DOC_URL"
+    /usr/libexec/nekozame-live-yad --timeout=0 --on-top --title="nekozame os" --button=OK:0 --image="$SECUREBOOT_DOC_URL_QR" \
+        --text="<b>Secure Boot</b>\nOn the next start, pick <b>Enroll MOK</b> and type the password <b>universalblue</b>.\nMore: $SECUREBOOT_DOC_URL"
 %end
 KS
 qrencode -o "$SECUREBOOT_DOC_URL_QR" "$SECUREBOOT_DOC_URL"

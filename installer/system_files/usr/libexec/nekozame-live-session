@@ -3,33 +3,36 @@
 # graphics driver: without one (started with "basic graphics", a graphics card Linux has no
 # driver for, a virtual machine without 3D) the screen would stay black. Then: only the
 # installer, drawn by the processor (cage).
-flag="$XDG_RUNTIME_DIR/nekozame-live-basic"
+seen="$XDG_RUNTIME_DIR/nekozame-live-desktop"   # niri had a screen
 basic() {
     export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
     export MOZ_ENABLE_WAYLAND=1 LIBGL_ALWAYS_SOFTWARE=1
-    exec cage -s -- /usr/bin/nekozame-live --basic
+    # again if it ever closes (and niri, just stopped, may still hold the screen a moment)
+    while :; do
+        cage -s -- /usr/bin/nekozame-live --basic
+        sleep 2
+    done
 }
 grep -qw nomodeset /proc/cmdline && basic
 
 # niri starts either way, with no screen when it can't draw: five seconds without one, and
 # it's stopped
+rm -f "$seen"
 (
     none=0
-    for _ in $(seq 40); do
+    for _ in $(seq 60); do
         sleep 1
         sock="$(ls "$XDG_RUNTIME_DIR"/niri.*.sock 2>/dev/null | head -1)"
         [ -n "$sock" ] || continue
         out="$(NIRI_SOCKET="$sock" niri msg --json outputs 2>/dev/null)" || continue
-        [ "$out" = "{}" ] || exit 0
+        if [ "$out" != "{}" ]; then touch "$seen"; exit 0; fi
         none=$((none + 1))
-        if [ "$none" -ge 5 ]; then
-            touch "$flag"
-            systemctl --user stop niri.service
-            exit 0
-        fi
+        if [ "$none" -ge 5 ]; then systemctl --user stop niri.service; exit 0; fi
     done
 ) &
-rm -f "$flag"
+watch=$!
 niri-session
-[ -e "$flag" ] && basic
+kill "$watch" 2>/dev/null
+# it never had a screen (or never started): the installer by itself
+[ -e "$seen" ] || basic
 exit 0
