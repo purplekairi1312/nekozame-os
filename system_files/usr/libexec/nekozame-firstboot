@@ -491,7 +491,7 @@ class Library(Rows):
         return ([("keep", "Keep where they are", self.root)] if self.root else []) + self.CHOICES
 
     def draw(self, look, t):
-        look.title("Games", "Where the emulation library is")
+        look.title("Emulation", "Where the games are")
         for i, (r, (_, name, desc)) in enumerate(zip(self.layout(look, int(160 * look.s)), self.rows())):
             on = i == self.focus
             look.panel(r, RAISED if on else PANEL, PINK if on else None)
@@ -755,14 +755,19 @@ class Working:
         add("nekozame theme in apps", "nekozame-apps-theme")
         add("nekozame theme in GTK and Qt apps", "nekozame-look")
         self.finished = False
+        self.skipped, self.proc, self.since = False, None, time.time()
         threading.Thread(target=self.go, daemon=True).start()
 
     def go(self):
         for task in self.tasks:
+            if self.skipped:  # the rest is left for later (ujust nekozame-setup)
+                task[2] = "failed"
+                continue
             task[2] = "running"
+            self.since = time.time()
             try:
-                p = subprocess.Popen(task[1], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                     stdin=subprocess.DEVNULL)
+                p = self.proc = subprocess.Popen(task[1], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                                 stdin=subprocess.DEVNULL)
                 for line in p.stdout:
                     line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line).strip()
                     if line:
@@ -805,10 +810,21 @@ class Working:
             y += int(52 * look.s)
         if self.finished:
             look.hint("A: next")
+        elif self.stuck():
+            look.hint("B: skip")
+
+    def stuck(self):
+        """one step has taken five minutes (no internet halfway, a server that doesn't answer)"""
+        return not self.skipped and time.time() - self.since > 300
 
     def handle(self, acts, text, clicks, look):
         if self.finished and (OK in acts or START in acts or clicks):
             return "next"
+        if not self.finished and self.stuck() and BACK in acts:
+            # this step stopped, the rest left for later: game mode isn't kept waiting
+            self.skipped = True
+            if self.proc and self.proc.poll() is None:
+                self.proc.terminate()
         return None
 
 
@@ -927,4 +943,19 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # whatever went wrong: game mode starts anyway
+        import traceback
+        os.makedirs(STATE, exist_ok=True)
+        with open(os.path.join(STATE, "firstboot-error.log"), "a") as log:
+            log.write(time.strftime("%Y-%m-%d %H:%M:%S\n") + traceback.format_exc() + "\n")
+        # once more on the next start, then not again by itself (ujust nekozame-setup)
+        tried = os.path.join(STATE, "firstboot-tried")
+        if os.path.exists(tried):
+            open(DONE, "a").close()
+        open(tried, "a").close()
+        try:
+            pygame.quit()
+        except Exception:
+            pass
