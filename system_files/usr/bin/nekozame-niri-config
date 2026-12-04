@@ -12,7 +12,13 @@ if [ ! -f "$CONFIG" ]; then
     sed -i 's|^spawn-at-startup "dms" "run"|// dms starts as a service (nekozame os): spawn-at-startup "dms" "run"|' "$CONFIG"
 fi
 # dms's own welcome tour: nekozame sets dms up itself (and has its own setup)
-mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/dms" && touch "${XDG_CONFIG_HOME:-$HOME/.config}/dms/.firstlaunch"
+D="${XDG_CONFIG_HOME:-$HOME/.config}/dms"
+if [ ! -e "$D/.firstlaunch" ]; then
+    mkdir -p "$D" && touch "$D/.firstlaunch"
+    # and its "What's New" page for this release (it shows to whoever isn't new to dms, and
+    # covered nekozame's setup on the very first login); the next release's still shows
+    line="$(rpm -q --qf '%{VERSION}' dms 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+')" && touch "$D/.changelog-$line"
+fi
 [ -e "$DONE" ] && exit 0
 mkdir -p "$(dirname "$DONE")"
 cp "$CONFIG" "$CONFIG.before-nekozame"

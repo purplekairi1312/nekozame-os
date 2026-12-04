@@ -25,7 +25,7 @@ gsettings set org.gnome.desktop.interface cursor-theme nekozame-cursors 2>/dev/n
 for g in gtk-3.0 gtk-4.0; do
     # kde's own (only its colours, written when you pick a colour scheme in kde) isn't
     # yours: nekozame's goes in its place, kde's is kept as gtk.css.kde
-    case "$(tr -d '[:space:]' < "$C/$g/gtk.css" 2>/dev/null)" in
+    case "$([ -f "$C/$g/gtk.css" ] && tr -d '[:space:]' < "$C/$g/gtk.css")" in
         "@import'colors.css';"|"@import'colors.css';@import'kde_window_geometry.css';") kde=1 ;;
         *) kde= ;;
     esac
