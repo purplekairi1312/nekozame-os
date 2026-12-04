@@ -51,6 +51,7 @@ check "first-login setup" 'test -x /usr/bin/nekozame-setup && test -f /etc/xdg/a
 check "emacs and cava themes" 'test -s /usr/share/nekozame-os/emacs/nekozame-theme.el && test -s /usr/share/nekozame-os/cava/config'
 check "browser policies" 'jq -e ".policies.ExtensionSettings[\"uBlock0@raymondhill.net\"]" /usr/share/nekozame-os/zen/policies/policies.json && jq -e .WebRtcIPHandling /etc/chromium/policies/managed/nekozame.json'
 check "emacs, ghostty, fuzzel, yazi" 'command -v emacs && command -v ghostty && command -v fuzzel && command -v yazi'
+check "emacs in a terminal keeps the theme's real colours" 'grep -q "^Environment=COLORTERM=truecolor" /usr/lib/systemd/user/emacs.service.d/nekozame-truecolor.conf'
 check "boot screen is the default" 'plymouth-set-default-theme | grep -qx nekozame'
 check "boot screen is in the initramfs" 'lsinitrd /usr/lib/modules/*/initramfs.img | grep -q themes/nekozame/frames-16x9'
 check "nekozame ujust recipes" 'just --justfile /usr/share/ublue-os/justfile --list | grep -q nekozame-sunshine'

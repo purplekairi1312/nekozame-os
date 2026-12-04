@@ -36,6 +36,8 @@ if [ ! -d "$DOOM/.git" ]; then
 EL
         sed -i "s|^(setq doom-theme 'doom-one)|(add-to-list 'custom-theme-load-path \"/usr/share/nekozame-os/emacs/\")\n(setq doom-theme 'nekozame)\n(setq fancy-splash-image \"/usr/share/nekozame-os/emacs/banner.png\")|" \
             "$DOOMDIR/config.el"
+        # the month calendar for the org agenda (M-x =calendar)
+        sed -i 's/^\(\s*\);;calendar$/\1calendar/' "$DOOMDIR/init.el"
     fi
 fi
 # evil mode: doom's init.el has (evil +everywhere), on in doom's own template
