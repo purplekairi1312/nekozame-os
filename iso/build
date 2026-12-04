@@ -5,6 +5,8 @@
 # carrying the image it installs, and titanoboa (Universal Blue's) makes the ISO from it.
 #   iso/build /mnt/Megalodon/nekozame-iso                    all three
 #   iso/build /mnt/Megalodon/nekozame-iso nekozame-os-deck   just that one
+# It needs about 45 GB free where podman keeps its images (the system disk, unless STORAGE
+# names a folder on a bigger one: STORAGE=/mnt/big/iso-storage iso/build ...).
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "iso/build needs root (sudo)" >&2; exit 1; }
 OUT="${1:?where the ISOs go}"; shift
@@ -17,6 +19,21 @@ mkdir -p "$OUT"
 WORK="$(mktemp -d "$OUT/.build.XXXX")"
 trap 'rm -rf "$WORK"' EXIT
 export TMPDIR="$WORK"
+
+# podman's images somewhere else, for it and for titanoboa's own podman calls
+if [ -n "${STORAGE:-}" ]; then
+    mkdir -p "$STORAGE"
+    printf '[storage]\ndriver = "overlay"\ngraphroot = "%s/root"\nrunroot = "/run/nekozame-iso-storage"\n' "$STORAGE" >"$WORK/storage.conf"
+    export CONTAINERS_STORAGE_CONF="$WORK/storage.conf"
+fi
+store="$(podman info --format '{{.Store.GraphRoot}}')"
+mkdir -p "$store"
+free="$(df --output=avail -BG "$store" | tail -1 | tr -dc 0-9)"
+if [ "${free:-0}" -lt 45 ]; then
+    echo "iso/build needs 45 GB free where podman keeps its images: $store has $free GB." >&2
+    echo "Free some space, or name a folder on a bigger disk: STORAGE=/that/folder iso/build ..." >&2
+    exit 1
+fi
 
 curl -fsSL "https://github.com/ublue-os/titanoboa/archive/$TITANOBOA.tar.gz" | tar -xz -C "$WORK"
 BOA="$WORK/titanoboa-$TITANOBOA"
@@ -36,6 +53,7 @@ for image in "${IMAGES[@]}"; do
     mv "$OUT/$image.iso.part" "$OUT/$image.iso"
     (cd "$OUT" && sha256sum "$image.iso" > "$image.iso-CHECKSUM")
     podman rmi -f localhost/nekozame-iso-payload:latest >/dev/null 2>&1 || true
+    # this image's layers too (~20 GB), before the next one is fetched
+    podman image prune -af >/dev/null 2>&1 || true
     echo "   $OUT/$image.iso"
 done
-podman image prune -af >/dev/null 2>&1 || true   # the live system's image too: ~10 GB
