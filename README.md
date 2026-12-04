@@ -35,7 +35,7 @@ Pick the image for your machine:
 1. Download the ISO for your machine from [SourceForge](https://sourceforge.net/projects/nekozame-os/files/), or with its torrent from the [Installers](https://github.com/purplekairi1312/nekozame-os/releases/tag/installers) release. New ones come on the 1st and the 15th.
 2. Check it against its `-CHECKSUM` file: `sha256sum -c nekozame-os.iso-CHECKSUM`.
 3. Write it to a USB stick of 16 GB or more (Fedora Media Writer, balenaEtcher, or `dd`).
-4. Start the computer from it, with Secure Boot as it is and CSM/Legacy boot off (it needs UEFI).
+4. Start the computer from it. It needs UEFI: turn CSM or Legacy boot off. Secure Boot can stay on.
 
 It starts nekozame os from the stick: try it, then pick **Install**. If the screen stays black, start again and pick **basic graphics** in the boot menu: it shows only the installer.
 
