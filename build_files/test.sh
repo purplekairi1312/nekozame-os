@@ -55,6 +55,7 @@ check "emacs in a terminal keeps the theme's real colours" 'grep -q "^Environmen
 check "boot screen is the default" 'plymouth-set-default-theme | grep -qx nekozame'
 check "boot screen is in the initramfs" 'lsinitrd /usr/lib/modules/*/initramfs.img | grep -q themes/nekozame/frames-16x9'
 check "nekozame ujust recipes" 'just --justfile /usr/share/ublue-os/justfile --list | grep -q nekozame-sunshine'
+check "ujust nekozame-fonts is the font picker" 'just --justfile /usr/share/ublue-os/justfile --show nekozame-fonts | grep -q /usr/bin/nekozame-fonts'
 check "nekozame in apps (zen, discord, bitwig)" 'test -x /usr/bin/nekozame-apps-theme && test -s /usr/share/nekozame-os/zen/userContent.css && test -s /usr/share/nekozame-os/discord/nekozame.theme.css && test -s /usr/share/nekozame-os/bitwig/nekozame.bte && test -s /usr/share/nekozame-os/improvedtube/nekozame.json'
 check "theme files" 'test -s /usr/share/color-schemes/nekozame.colors && jq -e .primary /usr/share/nekozame-os/dms/nekozame.json'
 check "wallpapers" 'test -s /usr/share/backgrounds/nekozame/small-16x9.mkv'

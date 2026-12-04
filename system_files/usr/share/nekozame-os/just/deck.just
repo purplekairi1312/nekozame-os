@@ -1,5 +1,5 @@
 
-# Install niri with DankMaterialShell, for docked use (Desktop Mode stays KDE)
+# Install the niri desktop
 [group('nekozame')]
 nekozame-niri:
     /usr/bin/nekozame-niri

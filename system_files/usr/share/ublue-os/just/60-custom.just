@@ -1,86 +1,86 @@
 # nekozame os recipes (bazzite imports this file)
 
-# Set up nekozame os for your user (opens by itself on the first login)
+# Run the setup again
 [group('nekozame')]
 nekozame-setup:
     /usr/bin/nekozame-setup
 
-# Emulation: where your games are (this machine or a NAS), emulators, saves, Steam, the frontend
+# Set up emulation
 [group('nekozame')]
 nekozame-emulation:
     /usr/bin/nekozame-emulation
 
-# Ports, decomps and recomps: pick and install them (new ones are found every week)
+# Install game ports and decompilations
 [group('nekozame')]
 nekozame-ports:
     /usr/bin/nekozame-ports
 
-# Audio latency: low (default), normal (for crackles) or status
+# Audio latency: low, normal or status
 [group('nekozame')]
 nekozame-audio LATENCY="status":
     /usr/bin/nekozame-audio {{ LATENCY }}
 
-# Decky, with nekozame music (Tauon and YouTube without ads in Quick Access), SteamGridDB, TabMaster and ProtonDB Badges
+# Install or update Decky and its plugins
 [group('nekozame')]
 nekozame-decky:
     pkexec /usr/libexec/nekozame-decky
 
-# Music production: DAWs (Bitwig, Reaper, Renoise, Ardour, LMMS) and a checklist of plugins
+# Set up music production: DAWs and plugins
 [group('nekozame')]
 nekozame-music-production:
     /usr/bin/nekozame-music-production
 
-# Your screens in niri: scale, refresh rate, variable refresh, the pointer's and the bar's size
+# Display settings: scale, refresh rate, pointer and bar size
 [group('nekozame')]
 nekozame-display:
     /usr/bin/nekozame-display
 
-# Fonts: the interface's and code's (all Nerd Fonts), with a picture of each
+# Pick the interface and code fonts
 [group('nekozame')]
 nekozame-fonts:
     /usr/bin/nekozame-fonts
 
-# Your editor: doom (default), neovim, helix, micro, nano or any command
+# Pick the editor: doom, neovim, helix, micro, nano or any command
 [group('nekozame')]
 nekozame-editor EDITOR="":
     /usr/bin/nekozame-editor {{ EDITOR }}
 
-# Install Doom Emacs or sync it; --evil or --no-evil switches evil mode
+# Install or sync Doom Emacs: --evil or --no-evil for vim keys
 [group('nekozame')]
 nekozame-doom FLAG="":
     /usr/bin/nekozame-doom {{ FLAG }}
 
-# Log in automatically at boot: on, off or status
+# Automatic login: on, off or status
 [group('nekozame')]
 nekozame-autologin ACTION="status":
     /usr/bin/nekozame-autologin {{ ACTION }}
 
-# The nekozame look in Zen, Discord (Vencord) and Bitwig; again after Discord or Bitwig update
+# Apply the nekozame theme to Zen, Discord and Bitwig
 [group('nekozame')]
 nekozame-apps-theme APPS="":
     /usr/bin/nekozame-apps-theme {{ APPS }}
 
-# Animated catshark wallpaper, with the nekozame logo small (default), big or none (just the catshark); stop turns it off
+# Wallpaper: small, big, none (logo size) or stop
 [group('nekozame')]
 nekozame-wallpaper VARIANT="small":
     /usr/bin/nekozame-wallpaper {{ VARIANT }}
 
-# Sunshine always on, over Tailscale: native, KMS capture, runs from boot
+# Turn on Sunshine, to stream this PC to Moonlight
 [group('nekozame')]
 nekozame-sunshine:
     /usr/bin/nekozame-sunshine
 
-# The nekozame shortcuts: Super like Cmd (copy, paste...), Ctrl+Alt for windows
+# Apply the nekozame shortcuts
 [group('nekozame')]
 nekozame-keys:
     /usr/bin/nekozame-keys
 
-# Install the Helium browser (optional), or update it
+# Install or update the Helium browser
 [group('nekozame')]
 nekozame-helium:
     /usr/bin/nekozame-helium
 
-# Virtualization: libvirt, virt-manager and vfio
+# Set up virtual machines
 [group('nekozame')]
 nekozame-vm ACTION="": (setup-virtualization ACTION)
 
@@ -92,11 +92,11 @@ nekozame-tailscale ACTION="": (tailscale ACTION)
 [group('nekozame')]
 nekozame-ssh ACTION="": (ssh ACTION)
 
-# Clean up old podman images, flatpaks and rpm-ostree content
+# Free disk space
 [group('nekozame')]
 nekozame-clean: clean-system
 
-# Logs from this boot, or the last one (nekozame-logs last)
+# Show logs: this boot, or last
 [group('nekozame')]
 nekozame-logs BOOT="this":
     /usr/bin/ujust logs-{{ BOOT }}-boot
@@ -105,14 +105,14 @@ nekozame-logs BOOT="this":
 [group('nekozame')]
 nekozame-distrobox IMAGE="prompt" NAME="prompt": (distrobox-new IMAGE NAME)
 
-# Virtual audio channels (game, voice, browser, music) to split audio with qpwgraph
+# Set up virtual audio channels
 [group('nekozame')]
 nekozame-virtual-audio ACTION="": (setup-virtual-channels ACTION)
 
-# Install fonts from brew
+# Install more fonts from Homebrew
 [group('nekozame')]
-nekozame-fonts: install-fonts
+nekozame-more-fonts: install-fonts
 
-# Boot into the BIOS/UEFI setup
+# Restart into the UEFI settings
 [group('nekozame')]
 nekozame-bios: bios
