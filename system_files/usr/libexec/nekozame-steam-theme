@@ -156,6 +156,8 @@ def main():
                 del settled[page]
         except (OSError, ValueError):
             settled.clear()  # steam isn't running (yet)
+            time.sleep(5)  # (desktop mode, or the deck asleep: no need to knock every second)
+            continue
         time.sleep(1)  # new pages (the store) get nekozame within a second
 
 
