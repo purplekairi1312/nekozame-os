@@ -48,6 +48,13 @@ fi
 rm -rf /mnt/sysroot/boot/efi/EFI/fedora
 %end
 
+# the image is unpacked through /var/tmp, which is memory on a live system: on a 3 or 4 GB
+# machine it filled it, and the desktop was killed for room. On the new disk instead
+%pre-install --log=/tmp/anacoda_custom_logs/install-tmp.log
+mkdir -p /mnt/sysroot/.nekozame-install-tmp &&
+    mount --bind /mnt/sysroot/.nekozame-install-tmp /var/tmp || true
+%end
+
 %onerror
 /usr/libexec/nekozame-live-yad --timeout=0 --text-info --title="nekozame os" --button="Close:0" --width=600 --height=400 \
     --text="The install failed. Please report it with this log:" \
@@ -60,6 +67,14 @@ ostreecontainer --url=$imageref:$imagetag --transport=containers-storage --no-si
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
 %include /usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
 %include /usr/share/anaconda/post-scripts/secureboot-docs.ks
+
+# (and gone from the new disk once it's installed)
+%post --nochroot --log=/tmp/anacoda_custom_logs/install-tmp-cleanup.log
+if mountpoint -q /var/tmp && [ -d /mnt/sysroot/.nekozame-install-tmp ]; then
+    umount /var/tmp || umount -l /var/tmp
+fi
+rm -rf /mnt/sysroot/.nekozame-install-tmp
+%end
 KS
 
 # after installing, it updates from the signed image on GitHub, like a rebase
