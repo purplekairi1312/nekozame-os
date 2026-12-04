@@ -62,6 +62,11 @@ polkit.addRule(function (action, subject) {
 JS
 # nekozame's own setup is for after installing, not the live desktop
 rm -f /etc/xdg/autostart/nekozame-setup.desktop
+# dms's "What's New" page (once per dms release, for whoever isn't new to it) covered the
+# welcome: the live user has seen this release's
+dms_line="$(rpm -q --qf '%{VERSION}' dms | grep -oE '^[0-9]+\.[0-9]+')"
+mkdir -p /etc/skel/.config/dms
+touch /etc/skel/.config/dms/.firstlaunch "/etc/skel/.config/dms/.changelog-$dms_line"
 
 "$SCRIPT_DIR/hook_postrootfs.sh"
 

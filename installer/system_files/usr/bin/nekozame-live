@@ -2,6 +2,8 @@
 # the live desktop's welcome: install nekozame os, or try it first
 #   --basic: basic graphics, where there is no desktop to try: install, restart or shut
 #   down, and it comes back when the installer closes
+# nekozame's look in this and every other window of the live desktop
+[ -e "$HOME/.config/gtk-3.0/gtk.css" ] || nekozame-look >/dev/null 2>&1 || true
 if [[ ! -d /sys/firmware/efi ]]; then
     yad --undecorated --on-top --timeout=0 --button="Shut down:0" \
         --text="nekozame os needs UEFI.\nTurn off CSM or Legacy boot in your PC's settings, then start again." || true
@@ -12,7 +14,7 @@ if [ "${1:-}" = --basic ]; then
     # only niri puts them there
     systemctl --user import-environment WAYLAND_DISPLAY MOZ_ENABLE_WAYLAND LIBGL_ALWAYS_SOFTWARE
     while :; do
-        yad --title="nekozame os" --text-align=center --buttons-layout=center --image=org.fedoraproject.AnacondaInstaller \
+        yad --title="nekozame os" --text-align=center --buttons-layout=center --image=nekozame \
             --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nBasic graphics: you can install, but not try the desktop.\n" \
             --button="Install:10" --button="Restart:20" --button="Shut down:30"
         case $? in
@@ -22,8 +24,24 @@ if [ "${1:-}" = --basic ]; then
         esac
     done
 fi
-yad --on-top --title="nekozame os" --text-align=center --buttons-layout=center --image=org.fedoraproject.AnacondaInstaller \
+yad --on-top --title="nekozame os" --text-align=center --buttons-layout=center --image=nekozame \
     --text="\n<span size='x-large'>Welcome to nekozame os 🦈</span>\n\nTry it from this USB stick, or install it.\n" \
-    --button="Install:10" --button="Try it first:0"
+    --button="Install:10" --button="Try it first:0" &
+welcome=$!
+# niri tiles every window: this one floats, in the middle
+for _ in $(seq 50); do
+    id="$(niri msg --json windows 2>/dev/null | jq -r '.[] | select(.app_id == "yad" and .title == "nekozame os") | .id' | head -1)"
+    if [ -n "$id" ]; then
+        niri msg action move-window-to-floating --id "$id" 2>/dev/null
+        niri msg action set-window-width --id "$id" 560 2>/dev/null
+        niri msg action set-window-height --id "$id" 260 2>/dev/null
+        sleep 0.4  # (its new size first: centred before that, it sat at the top)
+        niri msg action center-window --id "$id" 2>/dev/null
+        niri msg action focus-window --id "$id" 2>/dev/null
+        break
+    fi
+    sleep 0.2
+done
+wait "$welcome"
 [ $? -eq 10 ] && { liveinst & disown; }
 exit 0
