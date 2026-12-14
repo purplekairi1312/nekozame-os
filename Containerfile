@@ -21,18 +21,32 @@ FROM registry.fedoraproject.org/fedora:45 AS audinux
 COPY build_files/audinux-catalog.sh build_files/audinux-formats.awk /ctx/
 RUN /ctx/audinux-catalog.sh
 
+# Bazzite keeps Qt at its own version while Fedora moves on. The updater uses Qt's
+# private parts, so it has to be built against the very same Qt: this lists the
+# base's Qt versions as a dnf version lock for the updater's build.
+FROM ${BASE_IMAGE} AS qt
+RUN mkdir -p /out && { echo 'version = "1.0"'; \
+    rpm -qa 'qt6-*' --qf '%{NAME} %{EVR}\n' | sort | while read -r n v; do \
+        printf '\n[[packages]]\nname = "%s"\n[[packages.conditions]]\nkey = "evr"\ncomparator = "="\nvalue = "%s"\n' "$n" "$v"; \
+    done; } > /out/versionlock.toml
+
 # nekozame updater: a fork of bazzite updater with nekozame's name, built as an rpm in
 # plain Fedora like mpvpaper. it takes bazzite updater's place in the image.
+# updates-archive has the older Qt builds the lock asks for.
 FROM registry.fedoraproject.org/fedora:45 AS updater
 # renovate: datasource=git-refs depName=https://github.com/purplekairi1312/nekozame-updater
 ARG UPDATER=46185f344a34d4f0643a6b202c1ca9b52cb2023e
-RUN dnf -y install rpm-build git && \
+COPY --from=qt /out/versionlock.toml /etc/dnf/versionlock.toml
+# if it can't be built (a Qt that Fedora no longer has), /out stays empty and the
+# image keeps bazzite's own updater instead of failing
+RUN mkdir -p /out && { dnf -y install rpm-build git fedora-repos-archive && \
     git clone -q https://github.com/purplekairi1312/nekozame-updater /src && cd /src && \
     git checkout -q "${UPDATER}" && git submodule update -q --init && \
     dnf -y builddep bazzite-updater.spec && \
     V="$(cat version.txt)" && mkdir -p /root/rpmbuild/SOURCES && \
     tar --exclude=.git --transform "s|^\.|bazzite-updater-$V|" -czf "/root/rpmbuild/SOURCES/$V.tar.gz" . && \
-    rpmbuild -bb bazzite-updater.spec && mkdir -p /out && cp /root/rpmbuild/RPMS/*/bazzite-updater-[0-9]*.rpm /out/
+    rpmbuild -bb bazzite-updater.spec && cp /root/rpmbuild/RPMS/*/bazzite-updater-[0-9]*.rpm /out/; \
+    } || echo "::warning::nekozame updater did not build; bazzite's updater stays"
 
 # Allow build scripts to be referenced without being copied into the final image
 # nekozame-ports, from its own repo (anyone can use it): the program and its catalog

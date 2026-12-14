@@ -276,8 +276,14 @@ fi
 ### is booted (nekozame), offers only nekozame's images to switch to, and shows
 ### nekozame-os's own changes as its news
 U=/etc/bazzite-updater
-if [ "${VARIANT:-amd}" = deck ]; then  # a kde app: only the deck keeps kde
-    dnf5 -y install /ctx/updater/*.rpm  # nekozame updater, in bazzite updater's place
+# a kde app: only the deck keeps kde. if nekozame updater didn't build, or doesn't fit
+# the base's Qt, bazzite's own updater stays (with nekozame's settings) and the build goes on
+if [ "${VARIANT:-amd}" = deck ]; then
+    if ls /ctx/updater/*.rpm >/dev/null 2>&1 && dnf5 -y install /ctx/updater/*.rpm; then
+        echo "nekozame updater installed"
+    else
+        echo "::warning::nekozame updater not installed; bazzite's updater stays"
+    fi
     install -m0644 /usr/share/nekozame-os/updater/rebase-targets.json "$U/rebase-targets.json"
     install -m0644 /usr/share/nekozame-os/updater/KAboutData_OS.json "$U/KAboutData_OS.json"
     sed -i -e 's|^rssFeedType=.*|rssFeedType=atom|' \
