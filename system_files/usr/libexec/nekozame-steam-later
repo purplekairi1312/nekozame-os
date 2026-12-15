@@ -1,0 +1,13 @@
+#!/bin/bash
+# nekozame-steam-later COMMAND...: Steam's autostart on the PC images. On the first
+# login Steam spends minutes setting itself up and then asks to sign in, right on top
+# of nekozame's setup: while that setup runs, Steam waits for it to finish. Any other
+# time it starts at once.
+done="${XDG_STATE_HOME:-$HOME/.local/state}/nekozame/setup-done"
+if [ ! -e "$done" ]; then
+    sleep 15  # the setup's own autostart gets going first
+    while [ ! -e "$done" ] && pgrep -u "$(id -u)" -f 'nekozame-setup' >/dev/null; do
+        sleep 5
+    done
+fi
+exec "$@"

@@ -53,6 +53,9 @@ if [ "${VARIANT:-amd}" != deck ]; then
     printf '[terminal]\nvt = 1\n\n[default_session]\nuser = "greeter"\ncommand = "dms-greeter --command niri"\n' \
         > /etc/greetd/config.toml
     systemctl enable greetd.service
+    # steam waits for nekozame's first setup instead of opening on top of it
+    sed -i 's|^Exec=/usr/bin/bazzite-steam -silent|Exec=/usr/libexec/nekozame-steam-later /usr/bin/bazzite-steam -silent|' \
+        /etc/xdg/autostart/steam.desktop
     # the login screen's first choice is the niri desktop (it picks the first session it
     # finds, Steam Big Picture, until it remembers one). Seeded once: after that it keeps
     # whatever was last used
@@ -207,7 +210,8 @@ rm -rf /tmp/nekozame-theme-main
 ### Branding: the name and logo people see. ID, VARIANT_ID and image-info.json
 ### stay Bazzite's, because ujust and the update tools read them.
 sed -i -e 's/^PRETTY_NAME=.*/PRETTY_NAME="nekozame os"/' \
-       -e 's/^LOGO=.*/LOGO=nekozame-os/' /usr/lib/os-release
+       -e 's/^LOGO=.*/LOGO=nekozame-os/' \
+       -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="nekozame"/' /usr/lib/os-release
 # system-release names the computer's boot entry (bootupd reads it when installing):
 # "nekozame os" in the firmware's boot menu, not "Bazzite"
 rm -f /etc/system-release
