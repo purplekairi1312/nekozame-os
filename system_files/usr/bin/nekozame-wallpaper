@@ -49,9 +49,12 @@ render() {
         sh=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$src")
         local k=$(( (w + sw - 1) / sw )); local kh=$(( (h + sh - 1) / sh ))
         if [ "$kh" -gt "$k" ]; then k=$kh; fi
+        # into a temporary file first: whatever plays it never sees half a video
         ffmpeg -loglevel error -y -i "$src" \
             -vf "scale=iw*$k:ih*$k:flags=neighbor,crop=$w:$h" \
-            -c:v libx264 -crf 14 -preset veryfast -pix_fmt yuv444p -an "$f"
+            -c:v libx264 -crf 14 -preset veryfast -pix_fmt yuv444p -an "$f.part.mp4"
+        mv -f "$f.part.mp4" "$f"
+        touch "$OUT/.fresh"
     fi
     echo "$f"
 }
@@ -65,15 +68,26 @@ outputs() {  # name width height, one screen per line
     fi
 }
 
+# dms keeps a wallpaper it couldn't open while the path stays the same (a file made
+# again under the same name): after a fresh render, the same file by another path
+# ("/./") makes that screen load it anew
+dms_set() {  # dms_set [screen] file
+    local f="${*: -1}"
+    if [ -e "$OUT/.fresh" ]; then f="${f%/*}/./${f##*/}"; rm -f "$OUT/.fresh"; fi
+    if [ $# -eq 2 ]; then dms ipc call wallpaper setFor "$1" "$f" >/dev/null
+    else dms ipc call wallpaper set "$f" >/dev/null; fi
+}
+
 mapfile -t screens < <(outputs)
+rm -f "$OUT/.fresh"
 if dms ipc call wallpaper get >/dev/null 2>&1; then
     if [ ${#screens[@]} -eq 1 ]; then
         read -r _ w h <<< "${screens[0]}"
-        dms ipc call wallpaper set "$(render "$w" "$h")" >/dev/null
+        f=$(render "$w" "$h"); dms_set "$f"
     else
         for s in "${screens[@]}"; do
             read -r name w h <<< "$s"
-            dms ipc call wallpaper setFor "$name" "$(render "$w" "$h")" >/dev/null
+            f=$(render "$w" "$h"); dms_set "$name" "$f"
         done
     fi
 else
@@ -83,3 +97,4 @@ else
         mpvpaper -f -p -o "no-audio loop" "$name" "$(render "$w" "$h")"
     done
 fi
+rm -f "$OUT/.fresh"
