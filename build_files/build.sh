@@ -196,6 +196,10 @@ rm -rf /tmp/nekozame-theme-main
 ### stay Bazzite's, because ujust and the update tools read them.
 sed -i -e 's/^PRETTY_NAME=.*/PRETTY_NAME="nekozame os"/' \
        -e 's/^LOGO=.*/LOGO=nekozame-os/' /usr/lib/os-release
+# system-release names the computer's boot entry (bootupd reads it when installing):
+# "nekozame os" in the firmware's boot menu, not "Bazzite"
+rm -f /etc/system-release
+echo "nekozame os release $(sed -n 's/^VERSION_ID=//p' /usr/lib/os-release | tr -d '"')" > /etc/system-release
 # Terminal welcome: same layout and ujust table, nekozame os title.
 # Terminal welcome: nekozame's own (system_files/usr/share/nekozame-os/motd.md)
 cp /usr/share/nekozame-os/motd.md /usr/share/ublue-os/motd/template.md
