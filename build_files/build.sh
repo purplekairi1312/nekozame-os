@@ -52,6 +52,17 @@ if [ "${VARIANT:-amd}" != deck ]; then
     printf '[terminal]\nvt = 1\n\n[default_session]\nuser = "greeter"\ncommand = "dms-greeter --command niri"\n' \
         > /etc/greetd/config.toml
     systemctl enable greetd.service
+    # the login screen's first choice is the niri desktop (it picks the first session it
+    # finds, Steam Big Picture, until it remembers one). Seeded once: after that it keeps
+    # whatever was last used
+    mkdir -p /usr/share/nekozame-os/greeter
+    echo '{"lastSessionDesktopId":"niri.desktop"}' > /usr/share/nekozame-os/greeter/memory.json
+    printf '%s\n' \
+        'd /var/cache/dms-greeter/.local 2770 greeter greeter -' \
+        'd /var/cache/dms-greeter/.local/state 2770 greeter greeter -' \
+        'C /var/cache/dms-greeter/.local/state/memory.json - - - - /usr/share/nekozame-os/greeter/memory.json' \
+        'z /var/cache/dms-greeter/.local/state/memory.json 0660 greeter greeter -' \
+        > /usr/lib/tmpfiles.d/nekozame-greeter.conf
 
     # thunar for folders; file dialogs from the gtk portal (gnome's needs nautilus)
     printf '[Default Applications]\ninode/directory=thunar.desktop\n' >> /usr/share/applications/mimeapps.list
