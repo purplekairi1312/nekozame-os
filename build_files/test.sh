@@ -16,6 +16,7 @@ check "sunshine, with the screen capture right" 'getcap "$(readlink -f /usr/bin/
 # matters is that quickshell understands it (an unknown pragma is an error there)
 check "pygame (the frontend theme's pages, the box covers)" 'python3 -c "import pygame"'
 check "DMS's shell runs on this quickshell" '[ ! -d /usr/share/quickshell/dms ] || { t=$(mktemp -d); env -i HOME=$t XDG_RUNTIME_DIR=$t PATH=/usr/bin QT_QPA_PLATFORM=offscreen timeout 15 qs -p /usr/share/quickshell/dms/shell.qml >$t/out 2>&1; ! grep -q "ERROR.*Unrecognized pragma" $t/out; }'
+check "sudo: no lecture, and its settings are valid" 'visudo -cq && grep -q "lecture=never" /etc/sudoers.d/50-nekozame'
 check "mpvpaper" 'command -v mpvpaper'
 check "quickemu" 'command -v quickemu && command -v quickget'
 check "nekozame keys (xremap and niri shortcuts)" 'xremap --version && test -s /usr/share/nekozame-os/xremap/config.yml && test -s /usr/share/nekozame-os/niri/binds.kdl'
