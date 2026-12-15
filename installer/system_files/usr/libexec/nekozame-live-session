@@ -1,0 +1,38 @@
+#!/usr/bin/bash
+# the live user's session: nekozame os's desktop (niri). niri only draws with a working
+# graphics driver: without one (started with "basic graphics", a graphics card Linux has no
+# driver for, a virtual machine without 3D) the screen would stay black. Then: only the
+# installer, drawn by the processor (cage).
+seen="$XDG_RUNTIME_DIR/nekozame-live-desktop"   # niri had a screen
+basic() {
+    export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
+    export MOZ_ENABLE_WAYLAND=1 LIBGL_ALWAYS_SOFTWARE=1
+    # again if it ever closes (and niri, just stopped, may still hold the screen a moment)
+    while :; do
+        cage -s -- /usr/bin/nekozame-live --basic
+        sleep 2
+    done
+}
+grep -qw nomodeset /proc/cmdline && basic
+
+# niri starts either way, with no screen when it can't draw: ten seconds without one (a
+# slow monitor or TV wakes in less), and it's stopped
+rm -f "$seen"
+(
+    none=0
+    for _ in $(seq 60); do
+        sleep 1
+        sock="$(ls "$XDG_RUNTIME_DIR"/niri.*.sock 2>/dev/null | head -1)"
+        [ -n "$sock" ] || continue
+        out="$(NIRI_SOCKET="$sock" niri msg --json outputs 2>/dev/null)" || continue
+        if [ "$out" != "{}" ]; then touch "$seen"; exit 0; fi
+        none=$((none + 1))
+        if [ "$none" -ge 10 ]; then systemctl --user stop niri.service; exit 0; fi
+    done
+) &
+watch=$!
+niri-session
+kill "$watch" 2>/dev/null
+# it never had a screen (or never started): the installer by itself
+[ -e "$seen" ] || basic
+exit 0

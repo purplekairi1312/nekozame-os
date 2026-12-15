@@ -1,0 +1,6 @@
+#!/usr/bin/bash
+# nekozame-live-yad ARGS: a yad window on the live user's screen, from the installer (which
+# runs as root, without the session's display)
+uid="$(id -u liveuser)"
+exec run0 --user=liveuser --setenv=XDG_RUNTIME_DIR="/run/user/$uid" \
+    --setenv=WAYLAND_DISPLAY="$(cat /tmp/anaconda-wldisplay 2>/dev/null || echo wayland-0)" yad "$@"

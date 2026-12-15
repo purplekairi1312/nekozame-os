@@ -5,6 +5,6 @@ setenforce 0 || true
 # Fix critical policy-store labels.
 restorecon -R /etc/selinux
 
-# Properly restore SELinux labels for Flatpak.
-restorecon -R /var/lib/flatpak
+# Flatpak's folder, if the image has one (nekozame's ISO puts no Flatpaks there)
+[ ! -e /var/lib/flatpak ] || restorecon -R /var/lib/flatpak
 %end
