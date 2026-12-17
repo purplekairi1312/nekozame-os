@@ -1,12 +1,12 @@
 {
     "displayName": "nekozame os",
     "shortDescription": "Opinionated immutable GNU/Linux distro.",
-    "homepage": "https://git.sr.ht/~purplekairi1312/nekozame-os",
+    "homepage": "https://git.softnoise.space/nekozame-os/",
     "bugAddress": "https://github.com/purplekairi1312/nekozame-os/issues",
     "version": "@VERSION@",
     "otherText": "nekozame (猫鮫) is the catshark. Built on Bazzite and Universal Blue.",
     "authors": [
-        { "name": "purplekairi1312", "task": "Maintainer", "emailAddress": "", "webAddress": "https://git.sr.ht/~purplekairi1312" }
+        { "name": "purplekairi1312", "task": "Maintainer", "emailAddress": "", "webAddress": "https://git.softnoise.space/" }
     ],
     "credits": [
         { "name": "Bazzite and Universal Blue", "task": "The base nekozame os is built on", "emailAddress": "", "webAddress": "https://bazzite.gg" }
