@@ -1,5 +1,5 @@
 #!/bin/bash
-# nekozame-editor [doom|neovim|helix|micro|nano|COMMAND]: your editor ($EDITOR).
+# nekozame-editor [doom|neovim|helix|micro|mg|nano|COMMAND]: your editor ($EDITOR).
 # nekozame-editor theme neovim|helix|micro: nekozame's colours in it (switched on only
 #   where you haven't picked a theme yourself; your own settings stay).
 # doom emacs is the default. picking another one stops the emacs daemon for your
@@ -59,7 +59,7 @@ if [ "${1:-}" = theme ]; then theme "${2:-}"; exit; fi
 
 pick="${1:-}"
 if [ -z "$pick" ]; then
-    pick=$(gum choose --header "Editor" doom neovim helix micro nano "something else")
+    pick=$(gum choose --header "Editor" doom neovim helix micro mg nano "something else")
     [ "$pick" = "something else" ] && pick=$(gum input --placeholder "the command, e.g. kak")
 fi
 [ -n "$pick" ] || exit 1

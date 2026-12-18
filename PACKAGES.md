@@ -10,6 +10,7 @@
 - [Thunar](https://docs.xfce.org/xfce/thunar/start) (file manager)
 - [yazi](https://yazi-rs.github.io) (terminal file manager)
 - [Doom Emacs](https://github.com/doomemacs/doomemacs) (`$EDITOR`)
+- [mg](https://github.com/hboetes/mg) (the small Emacs-like editor from OpenBSD, an `$EDITOR` choice)
 - [Zen](https://zen-browser.app) (browser)
 - [Helium](https://helium.computer) (browser, optional)
 - [xremap](https://github.com/xremap/xremap) (Super works like Cmd on a Mac: Super+C/V/X in every app)

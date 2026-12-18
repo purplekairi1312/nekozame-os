@@ -55,6 +55,7 @@ check "small web: telescope, offpunk and their nekozame files" 'telescope -v && 
 check "tor, torsocks, proxychains and i2pd (off until picked)" 'command -v tor && command -v torsocks && command -v proxychains4 && command -v i2pd && ! systemctl is-enabled -q tor.service && ! systemctl is-enabled -q i2pd.service && test -x /usr/bin/nekozame-i2p-browser'
 check "boxes (nekozame-box)" 'test "$(/usr/bin/nekozame-box list | wc -l)" -ge 20 && command -v distrobox'
 check "firewall zone and privacy files" 'firewall-offline-cmd --check-config && firewall-offline-cmd --info-zone=nekozame | grep -q "target: %%REJECT%%" && test -s /usr/share/nekozame-os/privacy/dns-tls.conf && test -s /usr/share/nekozame-os/hardening/balanced.conf && grep -q "^enabled=false" /usr/lib/NetworkManager/conf.d/90-nekozame-no-connectivity-check.conf'
+check "mg (an $EDITOR choice)" 'command -v mg'
 check "no countme, no root ssh login" '[ "$(systemctl is-enabled rpm-ostree-countme.timer 2>/dev/null || true)" != enabled ] && grep -q "^PermitRootLogin no" /etc/ssh/sshd_config.d/40-nekozame.conf'
 check "emacs and cava themes" 'test -s /usr/share/nekozame-os/emacs/nekozame-theme.el && test -s /usr/share/nekozame-os/cava/config'
 check "browser policies" 'jq -e ".policies.ExtensionSettings[\"uBlock0@raymondhill.net\"]" /usr/share/nekozame-os/zen/policies/policies.json && jq -e .WebRtcIPHandling /etc/chromium/policies/managed/nekozame.json'

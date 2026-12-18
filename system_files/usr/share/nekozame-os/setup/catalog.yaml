@@ -91,6 +91,8 @@ tabs:
           - {id: editor-micro, name: Micro, summary: "From Homebrew, in nekozame's colours",
              command: "/home/linuxbrew/.linuxbrew/bin/brew install micro", after: "nekozame-editor theme micro", check: "command -v micro >/dev/null",
              make_default: "nekozame-editor micro", is_default: "grep -qxs micro ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
+          - {id: editor-mg, name: mg, summary: "Always here: the small Emacs-like editor from OpenBSD, Emacs keys without the rest", always: true,
+             make_default: "nekozame-editor mg", is_default: "grep -qxs mg ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
           - {id: editor-nano, name: Nano, summary: "Always here", always: true,
              make_default: "nekozame-editor nano", is_default: "grep -qxs nano ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
 

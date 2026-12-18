@@ -280,6 +280,8 @@ systemctl mask rpm-ostree-countme.timer 2>/dev/null || true
 ### (off until picked), torsocks and proxychains for the terminal, offpunk and telescope
 ### for gemini and gopher. i2pd from its own maintainers' copr, as its docs say
 retry dnf5 -y install tor torsocks proxychains-ng offpunk
+# mg: the small emacs-like editor from openbsd, a choice for $EDITOR (tiny, so always here)
+retry dnf5 -y install mg
 retry dnf5 -y copr enable supervillain/i2pd
 retry dnf5 -y install i2pd
 dnf5 -y copr disable supervillain/i2pd
