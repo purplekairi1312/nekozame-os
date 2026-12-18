@@ -43,16 +43,22 @@ render() {
     local w=$1 h=$2 src f
     src=$(pick "$w" "$h")
     f="$OUT/$VARIANT-${w}x${h}.mp4"
+    # renders from before 4:2:0: graphics cards can't decode 4:4:4, so the shell did it on
+    # the processor all the time. made again once
+    if [ -s "$f" ] && [ "$(ffprobe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 "$f")" = yuv444p ]; then
+        rm -f "$f"
+    fi
     if [ ! -s "$f" ]; then
         mkdir -p "$OUT"
         sw=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$src")
         sh=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$src")
         local k=$(( (w + sw - 1) / sw )); local kh=$(( (h + sh - 1) / sh ))
         if [ "$kh" -gt "$k" ]; then k=$kh; fi
-        # into a temporary file first: whatever plays it never sees half a video
+        # into a temporary file first: whatever plays it never sees half a video. 4:2:0, so
+        # the graphics card decodes it (the pixels are scaled by 2 or more, so it looks the same)
         ffmpeg -loglevel error -y -i "$src" \
             -vf "scale=iw*$k:ih*$k:flags=neighbor,crop=$w:$h" \
-            -c:v libx264 -crf 14 -preset veryfast -pix_fmt yuv444p -an "$f.part.mp4"
+            -c:v libx264 -profile:v high -pix_fmt yuv420p -crf 10 -tune animation -preset slow -an "$f.part.mp4"
         mv -f "$f.part.mp4" "$f"
         touch "$OUT/.fresh"
     fi
