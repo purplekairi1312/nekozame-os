@@ -67,6 +67,7 @@ check "nekozame ujust recipes" 'just --justfile /usr/share/ublue-os/justfile --l
 check "ujust nekozame-fonts is the font picker" 'just --justfile /usr/share/ublue-os/justfile --show nekozame-fonts | grep -q /usr/bin/nekozame-fonts'
 check "nekozame in apps (zen, discord, bitwig)" 'test -x /usr/bin/nekozame-apps-theme && test -s /usr/share/nekozame-os/zen/userContent.css && test -s /usr/share/nekozame-os/discord/nekozame.theme.css && test -s /usr/share/nekozame-os/bitwig/nekozame.bte && test -s /usr/share/nekozame-os/improvedtube/nekozame.json'
 check "theme files" 'test -s /usr/share/color-schemes/nekozame.colors && jq -e .primary /usr/share/nekozame-os/dms/nekozame.json'
+check "dms draws the 4:2:0 wallpaper right (amd)" 'grep -q "^Environment=QT_DISABLE_HW_TEXTURES_CONVERSION=1" /usr/lib/systemd/user/dms.service.d/nekozame-video.conf'
 check "wallpapers" 'test -s /usr/share/backgrounds/nekozame/small-16x9.mkv'
 check "signed updates, every image" 'for i in nekozame-os nekozame-os-nvidia nekozame-os-deck; do jq -e ".transports.docker[\"ghcr.io/purplekairi1312/$i\"]" /etc/containers/policy.json || exit 1; done'
 check "low latency audio" 'test -f /usr/share/pipewire/pipewire.conf.d/50-nekozame-lowlatency.conf'
