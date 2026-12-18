@@ -18,7 +18,7 @@ Opinionated immutable distro.
 
 On your first login, nekozame Setup opens, in five tabs:
 
-- Applications: the apps nekozame sets up itself (Zen or Helium or both, Tauon, Discord with Vencord, Gemini and Gopher apps, Tor, I2P...). Whatever you tick gets nekozame's settings; where one has to be the default (the browser, `$EDITOR`), a menu under them picks it.
+- Applications: the apps nekozame sets up itself (Zen or Helium or both, Tauon, Discord with Vencord, Gemini and Gopher apps, Tor, I2P...). Discord can be its own app, which shows the game you're playing, or the Flathub one. Whatever you tick gets nekozame's settings; where one has to be the default (the browser, `$EDITOR`), a menu under them picks it.
 - Music: DAWs (Bitwig, Reaper, Renoise, Ardour, LMMS) and about 700 plugins from Audinux, all native so every DAW sees every plugin. Sets (synths, guitar, mixing...) tick groups of them; the full list is searchable.
 - Games: Heroic, Moonlight, Sunshine, and nekozame's emulation, with its questions in the window: where the games are (this computer, a folder or a NAS), saves, RetroAchievements, Steam.
 - Containers: distrobox boxes ready for one kind of work (BlackArch, Kali, Parrot, REMnux, forensics, hardware hacking, radio, DaVinci Resolve, science, AI, web dev and more), sharing your home and colours. Each box's choices (BlackArch's tools, a root box or not) are made in the window. `nekozame-box list` shows them all.
