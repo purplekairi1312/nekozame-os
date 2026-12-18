@@ -1,11 +1,62 @@
 #!/bin/bash
 # nekozame-editor [doom|neovim|helix|micro|nano|COMMAND]: your editor ($EDITOR).
+# nekozame-editor theme neovim|helix|micro: nekozame's colours in it (switched on only
+#   where you haven't picked a theme yourself; your own settings stay).
 # doom emacs is the default. picking another one stops the emacs daemon for your
 # user and offers to remove doom (your ~/.config/doom stays). neovim, helix and
 # micro come from homebrew. no argument: asks.
 set -euo pipefail
 [ -r /usr/share/nekozame-os/colors.sh ] && . /usr/share/nekozame-os/colors.sh  # gum in nekozame's colours
 CONF="$HOME/.config/nekozame/editor"
+# nekozame's colours: the theme file always, the setting only where there's none of yours
+theme() {
+    local c="${XDG_CONFIG_HOME:-$HOME/.config}" S=/usr/share/nekozame-os
+    case "$1" in
+        neovim)
+            install -Dm0644 "$S/neovim/nekozame.lua" "$c/nvim/colors/nekozame.lua"
+            if [ ! -e "$c/nvim/init.lua" ] && [ ! -e "$c/nvim/init.vim" ]; then
+                echo 'vim.cmd.colorscheme("nekozame")' > "$c/nvim/init.lua"
+            elif ! grep -qs nekozame "$c/nvim/init.lua" "$c/nvim/init.vim"; then
+                echo "Neovim: you have your own init file; :colorscheme nekozame switches it on"
+            fi ;;
+        helix)
+            install -Dm0644 "$S/helix/nekozame.toml" "$c/helix/themes/nekozame.toml"
+            if [ ! -s "$c/helix/config.toml" ]; then
+                echo 'theme = "nekozame"' > "$c/helix/config.toml"
+            elif ! grep -q '^theme *=' "$c/helix/config.toml"; then
+                # a key at the top, before any [table]
+                cp "$c/helix/config.toml" "$c/helix/config.toml.bak"
+                { echo 'theme = "nekozame"'; cat "$c/helix/config.toml.bak"; } > "$c/helix/config.toml"
+            elif ! grep -q '^theme *= *"nekozame"' "$c/helix/config.toml"; then
+                echo "Helix: you picked another theme; theme = \"nekozame\" in config.toml switches it on"
+            fi ;;
+        micro)
+            install -Dm0644 "$S/micro/nekozame.micro" "$c/micro/colorschemes/nekozame.micro"
+            python3 - "$c/micro/settings.json" <<'PY'
+import json, os, shutil, sys
+p = sys.argv[1]
+s = {}
+if os.path.exists(p):
+    try:
+        s = json.load(open(p))
+    except ValueError:
+        print("Micro: settings.json isn't plain JSON; \"colorscheme\": \"nekozame\" switches it on")
+        sys.exit(0)
+if s.get("colorscheme", "nekozame") != "nekozame":
+    print('Micro: you picked another colour scheme; "colorscheme": "nekozame" switches it on')
+    sys.exit(0)
+if os.path.exists(p):
+    shutil.copy(p, p + ".bak")
+s["colorscheme"] = "nekozame"
+os.makedirs(os.path.dirname(p), exist_ok=True)
+json.dump(s, open(p, "w"), indent=4)
+PY
+            ;;
+        *) echo "nekozame-editor theme neovim|helix|micro" >&2; return 2 ;;
+    esac
+}
+if [ "${1:-}" = theme ]; then theme "${2:-}"; exit; fi
+
 pick="${1:-}"
 if [ -z "$pick" ]; then
     pick=$(gum choose --header "Editor" doom neovim helix micro nano "something else")
@@ -20,9 +71,9 @@ brew_get() { # brew_get FORMULA: from homebrew, if it isn't there yet
 }
 case "$pick" in
     doom) exec nekozame-doom ;;
-    neovim) brew_get neovim; cmd=nvim ;;
-    helix) brew_get helix; cmd=hx ;;
-    micro) brew_get micro; cmd=micro ;;
+    neovim) brew_get neovim; theme neovim; cmd=nvim ;;
+    helix) brew_get helix; theme helix; cmd=hx ;;
+    micro) brew_get micro; theme micro; cmd=micro ;;
     *) cmd="$pick"; command -v "${cmd%% *}" >/dev/null || echo "$cmd isn't installed yet" ;;
 esac
 

@@ -77,19 +77,19 @@ tabs:
 
       - name: Development
         default: editor
-        about: "Doom Emacs comes in nekozame's colours. The default one is your $EDITOR; change it any time: ujust nekozame-editor."
+        about: "Doom Emacs, Neovim, Helix and Micro come in nekozame's colours. The default one is your $EDITOR; change it any time: ujust nekozame-editor."
         items:
           - {id: editor-doom, name: Doom Emacs, summary: "Emacs, ready to use, in nekozame's colours", pick: true,
              command: "nekozame-doom", check: "test -x $HOME/.config/emacs/bin/doom",
              make_default: "rm -f ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor; systemctl --user unmask emacs.service; systemctl --user start emacs.service; true", is_default: "grep -qs emacs ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor || ! test -s ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
-          - {id: editor-neovim, name: Neovim, summary: "From Homebrew",
-             command: "/home/linuxbrew/.linuxbrew/bin/brew install neovim", check: "command -v nvim >/dev/null",
+          - {id: editor-neovim, name: Neovim, summary: "From Homebrew, in nekozame's colours",
+             command: "/home/linuxbrew/.linuxbrew/bin/brew install neovim", after: "nekozame-editor theme neovim", check: "command -v nvim >/dev/null",
              make_default: "nekozame-editor neovim", is_default: "grep -qxs nvim ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
-          - {id: editor-helix, name: Helix, summary: "From Homebrew",
-             command: "/home/linuxbrew/.linuxbrew/bin/brew install helix", check: "command -v hx >/dev/null",
+          - {id: editor-helix, name: Helix, summary: "From Homebrew, in nekozame's colours",
+             command: "/home/linuxbrew/.linuxbrew/bin/brew install helix", after: "nekozame-editor theme helix", check: "command -v hx >/dev/null",
              make_default: "nekozame-editor helix", is_default: "grep -qxs hx ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
-          - {id: editor-micro, name: Micro, summary: "From Homebrew",
-             command: "/home/linuxbrew/.linuxbrew/bin/brew install micro", check: "command -v micro >/dev/null",
+          - {id: editor-micro, name: Micro, summary: "From Homebrew, in nekozame's colours",
+             command: "/home/linuxbrew/.linuxbrew/bin/brew install micro", after: "nekozame-editor theme micro", check: "command -v micro >/dev/null",
              make_default: "nekozame-editor micro", is_default: "grep -qxs micro ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
           - {id: editor-nano, name: Nano, summary: "Always here", always: true,
              make_default: "nekozame-editor nano", is_default: "grep -qxs nano ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}

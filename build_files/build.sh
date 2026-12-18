@@ -174,6 +174,10 @@ install -Dm0644 "$T/improvedtube/nekozame.json" /usr/share/nekozame-os/improvedt
 install -Dm0644 "$T/discord/nekozame.theme.css" /usr/share/nekozame-os/discord/nekozame.theme.css
 install -Dm0644 "$T/bitwig/nekozame.bte" /usr/share/nekozame-os/bitwig/nekozame.bte
 install -Dm0644 "$T/emacs/nekozame-theme.el" /usr/share/nekozame-os/emacs/nekozame-theme.el
+# the other editors nekozame offers (nekozame-editor theme puts them in place)
+install -Dm0644 "$T/neovim/nekozame.lua" /usr/share/nekozame-os/neovim/nekozame.lua
+install -Dm0644 "$T/helix/nekozame.toml" /usr/share/nekozame-os/helix/nekozame.toml
+install -Dm0644 "$T/micro/nekozame.micro" /usr/share/nekozame-os/micro/nekozame.micro
 # gtk and qt apps (nekozame-look puts them in place per user), and yazi
 install -Dm0644 "$T/gtk/gtk-3.0/gtk.css" /usr/share/nekozame-os/gtk/gtk-3.0.css
 install -Dm0644 "$T/gtk/gtk-4.0/gtk.css" /usr/share/nekozame-os/gtk/gtk-4.0.css
