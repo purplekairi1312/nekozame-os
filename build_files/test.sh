@@ -38,6 +38,7 @@ check "the network share helper, for the first boot" 'test -x /usr/libexec/nekoz
 check "vencord after discord updates" 'test -x /usr/libexec/nekozame-vencord && test -L /etc/systemd/user/timers.target.wants/nekozame-vencord.timer && test -L /etc/systemd/system/timers.target.wants/nekozame-vencord-system.timer'
 check "cava in tmux" 'command -v cava && test -x /usr/libexec/nekozame-cava-tmux && test -L /etc/systemd/user/default.target.wants/nekozame-cava-tmux.service'
 check "ports" 'test -x /usr/bin/nekozame-ports && python3 -c "import ast, json; ast.parse(open(\"/usr/bin/nekozame-ports\").read()); assert json.load(open(\"/usr/share/nekozame-ports/catalog.json\"))[\"ports\"]" && test -L /etc/systemd/user/timers.target.wants/nekozame-ports-check.timer'
+check "every nekozame script parses" '/ctx/parse-all.sh'
 check "emulation setup" 'test -x /usr/bin/nekozame-emulation && bash -n /usr/bin/nekozame-emulation'
 check "save sync" 'test -x /usr/bin/nekozame-saves && /usr/bin/nekozame-saves help >/dev/null; python3 -c "import ast; ast.parse(open(\"/usr/bin/nekozame-saves\").read())"'
 check "shaders follow the library" 'test -L /etc/systemd/user/timers.target.wants/nekozame-emu-video.timer'
