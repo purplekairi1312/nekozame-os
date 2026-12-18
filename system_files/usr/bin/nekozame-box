@@ -148,6 +148,7 @@ export_apps() { # export_apps NAME...: the box's apps in your app menu, those it
         as_you "command -v distrobox-export >/dev/null && ls /usr/share/applications/ | grep -qi -- '$a' && distrobox-export --app '$a'" >/dev/null 2>&1 \
             && say "✓ $a in your app menu"
     done
+    return 0  # an app the box doesn't have isn't a failure
 }
 export_bins() { # export_bins PATH...: commands from the box you can run in your own terminal
     local b
@@ -236,7 +237,8 @@ setup_blackarch() {
     # blackarch's own installer, checked against the sum blackarch.org publishes
     as_root "cd /tmp; curl -fsSLO https://blackarch.org/strap.sh
 echo '$BLACKARCH_STRAP_SHA1  strap.sh' | sha1sum -c
-grep -q '^\[blackarch\]' /etc/pacman.conf || bash strap.sh
+# strap.sh asks about a full upgrade on the terminal; without one it goes on (the upgrade is below)
+grep -q '^\[blackarch\]' /etc/pacman.conf || TERM=dumb setsid -w bash strap.sh < /dev/null
 sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/; s/^#Color/Color/' /etc/pacman.conf
 grep -q ILoveCandy /etc/pacman.conf || sed -i '/^Color/a ILoveCandy' /etc/pacman.conf
 grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
@@ -519,8 +521,10 @@ make_box() {
     case "$ID" in ubuntu|debian|opensuse|alpine) fn=setup_plain ;; esac
     "$fn"
     local ok=$?
-    # a restart, so podman reads the box's user list fresh for your next distrobox enter
+    # a restart, so podman reads the box's user list fresh, and wait until entering it
+    # works: your first distrobox enter then just works
     podman_ stop -t 5 "$BOX" >/dev/null 2>&1
+    ready
     if [ $ok -eq 0 ]; then
         local how="distrobox enter $BOX"; [ "$ROOT" = 1 ] && how="distrobox enter --root $BOX"
         echo; pink "✓ $NAME is ready: $how"
