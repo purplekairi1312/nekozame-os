@@ -59,11 +59,11 @@ layer() {
         while read -r p; do [ -n "$p" ] && want+=("$p"); done < <(awk -F'\t' -v n="$n" '$1 == n { gsub(/ /, "\n", $3); print $3 }' "$CAT")
     done
     mapfile -t layered < <(layered_now)
-    is_layered() { printf '%s\n' "${layered[@]+"${layered[@]}"}" | grep -qx "$1"; }
+    is_layered() { grep -qxF -- "$1" < <(printf '%s\n' "${layered[@]+"${layered[@]}"}"); }
     for p in $(printf '%s\n' "${want[@]}" | sort -u); do is_layered "$p" || add+=("$p"); done
     # unticked: only what this manages (audinux's, ardour, lmms, yabridge)
     while read -r p; do
-        if is_layered "$p" && ! printf '%s\n' "${want[@]}" | grep -qx "$p"; then remove+=("--uninstall=$p"); fi
+        if is_layered "$p" && ! grep -qxF -- "$p" < <(printf '%s\n' "${want[@]}"); then remove+=("--uninstall=$p"); fi
     done < <({ cut -f3 "$CAT" | tr ' ' '\n'; printf '%s\n' ardour9 lmms; } | sort -u)
     if [ ${#add[@]} -eq 0 ] && [ ${#remove[@]} -eq 0 ]; then echo "Nothing to add or remove"; return 0; fi
     [ -e /etc/yum.repos.d/nekozame-audinux.repo ] || install -m0644 "$D/audinux.repo" /etc/yum.repos.d/nekozame-audinux.repo
@@ -77,7 +77,7 @@ ask() {
     mkdir -p "$(dirname "$CONF")"
     local layered had=() sel daws chosen names EVERYTHING line lines pre first have
     mapfile -t layered < <(layered_now)
-    is_layered() { printf '%s\n' "${layered[@]+"${layered[@]}"}" | grep -qx "$1"; }
+    is_layered() { grep -qxF -- "$1" < <(printf '%s\n' "${layered[@]+"${layered[@]}"}"); }
     # no commas in these: gum separates ticked items with them
     local BITWIG="Bitwig Studio (proprietary · paid)" REAPER="Reaper (proprietary · paid · free evaluation)"
     local RENOISE="Renoise (proprietary · paid · free demo)" ARDOUR="Ardour (free software)" LMMS="LMMS (free software)"
@@ -116,7 +116,7 @@ ask() {
     mapfile -t chosen < <(printf '%s\n' "$EVERYTHING" "${lines[@]}" | gum filter --no-limit --height 25 \
         --header "Plugins and audio apps (type to search, Tab picks, Enter confirms)" \
         --placeholder "synth, reverb, guitar, drum, clap..." ${sel:+--selected="$sel"})
-    if printf '%s\n' "${chosen[@]+"${chosen[@]}"}" | grep -qxF "$EVERYTHING"; then
+    if grep -qxF -- "$EVERYTHING" < <(printf '%s\n' "${chosen[@]+"${chosen[@]}"}"); then
         names=$(cut -f1 "$CAT" | tr '\n' ' ')
     else
         names=$(printf '%s\n' "${chosen[@]+"${chosen[@]}"}" | awk '{print $1}' | tr '\n' ' ')
@@ -204,7 +204,7 @@ fi
 old=$(flatpak list --app --columns=application 2>/dev/null \
     | grep -x -E 'com.bitwig.BitwigStudio|fm.reaper.Reaper|org.ardour.Ardour|io.lmms.LMMS|studio.kx.carla' || true)
 if [ -n "$old" ] && [ "$(setting remove_flatpaks)" = yes ]; then
-    if echo "$old" | grep -q org.ardour.Ardour; then  # keep ardour's settings
+    if grep -q org.ardour.Ardour <<< "$old"; then  # keep ardour's settings
         for c in "$HOME"/.var/app/org.ardour.Ardour/config/ardour*; do
             if [ -e "$c" ] && [ ! -e "$HOME/.config/${c##*/}" ]; then cp -a "$c" "$HOME/.config/"; fi
         done

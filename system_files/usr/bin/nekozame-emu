@@ -826,7 +826,6 @@ def game_preset(system, rom, s=None):
     if not core:
         return
     base = os.path.join(VAR, RA, "config/retroarch")
-    home = home_region(v)
     light = machine()[1] != "dgpu"
     mine = display_for(system, folder_region(system, v))
     d = display_for(system, game_region(os.path.basename(rom), system, v))
@@ -849,8 +848,7 @@ def retroarch_shaders(v, m, s, base):
     want = {}  # path: (name, preset)
     cores = set()
     if look == "real":
-        home = home_region(v)
-        for root in (s.get("roms") or []):
+            for root in (s.get("roms") or []):
             for system in SYSTEMS:
                 if emulator_of(system)[0] != "retroarch" or system not in ERAS:
                     continue

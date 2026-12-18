@@ -183,7 +183,7 @@ SH"
 }
 
 host_group() { # host_group GROUP WHY: offer to add you to a group on this computer
-    id -nG "$USER" | grep -qw "$1" && return 0
+    grep -qw -- "$1" <<< "$(id -nG "$USER")" && return 0
     if confirm "$2 That needs you in the '$1' group on this computer. Add you now (your password)?" HOST; then
         # on an image-based system the group lives in /usr/lib/group until it's copied over
         sudo bash -c "grep -q '^$1:' /etc/group || grep '^$1:' /usr/lib/group >> /etc/group; usermod -aG '$1' '$USER'" \

@@ -31,7 +31,7 @@ for job in "$@"; do
             systemctl enable --now tailscaled && tailscale set --operator="$user" || fail=1 ;;
         input-group)
             step "Keyboard shortcuts"
-            if ! id -nG "$user" | grep -qw input; then
+            if ! grep -qw input <<< "$(id -nG "$user")"; then
                 # on an image-based system the group lives in /usr/lib/group until it's copied over
                 grep -q '^input:' /etc/group || grep '^input:' /usr/lib/group >> /etc/group
                 usermod -aG input "$user" || fail=1

@@ -10,7 +10,7 @@ if [ -f "$C" ] && grep -q '"dms/binds.kdl"' "$C"; then
     sed -i "s|^include optional=true \"dms/binds.kdl\"|include \"$NZ\"  // nekozame shortcuts (was dms/binds.kdl)|" "$C"
     echo "nekozame shortcuts applied"
 fi
-if ! id -nG "$USER" | grep -qw input; then  # the group list, not only this session's (nekozame Setup adds it first)
+if ! grep -qw input <<< "$(id -nG "$USER")"; then  # the group list, not only this session's (nekozame Setup adds it first)
     # on an image-based system the group lives in /usr/lib/group until it's copied over
     grep -q '^input:' /etc/group || grep '^input:' /usr/lib/group | sudo tee -a /etc/group >/dev/null
     sudo usermod -aG input "$USER"
