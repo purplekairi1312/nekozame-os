@@ -190,7 +190,7 @@ fi
 
 step "Ports"
 if ! command -v nekozame-ports >/dev/null; then
-    echo "  Not ready yet"
+    echo "  nekozame-ports isn't installed (it comes with nekozame os)"
 elif ask "Install game ports and decompilations?" false PORTS; then
     nekozame-ports
 fi
