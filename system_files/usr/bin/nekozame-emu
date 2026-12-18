@@ -848,7 +848,7 @@ def retroarch_shaders(v, m, s, base):
     want = {}  # path: (name, preset)
     cores = set()
     if look == "real":
-            for root in (s.get("roms") or []):
+        for root in (s.get("roms") or []):
             for system in SYSTEMS:
                 if emulator_of(system)[0] != "retroarch" or system not in ERAS:
                     continue
