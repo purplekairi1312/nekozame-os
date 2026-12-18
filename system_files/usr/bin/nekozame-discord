@@ -1,0 +1,121 @@
+#!/bin/bash
+# nekozame-discord [official|flathub|update]: Discord with Vencord and the nekozame theme.
+#   official  Discord's own app (discord.com's download), in your home. It can see other
+#             programs, so it shows the game you're playing (Steam's and Heroic's too).
+#             It updates itself; Vencord is put back after its updates (nekozame-vencord.timer,
+#             every 15 minutes). The first time, your Discord folder is copied over from the
+#             Flathub one, so you stay logged in.
+#   flathub   the Flathub one: walled off from the rest, so it never shows your games
+#   update    Vencord and the theme back into Discord's own app, if it's here (the timer)
+# with no argument: what nekozame Setup asked (NEKOZAME_ANSWER_DISCORD_FROM), or the one
+# you have, or official. Needs no root (the Flathub one asks for your password, if anything).
+set -euo pipefail
+DIR="${XDG_DATA_HOME:-$HOME/.local/share}/discord-app"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+THEME=/usr/share/nekozame-os/discord/nekozame.theme.css
+URL="https://discord.com/api/download?platform=linux&format=tar.gz"
+FLATPAK=com.discordapp.Discord
+
+mode="${1:-${NEKOZAME_ANSWER_DISCORD_FROM:-}}"
+if [ -z "$mode" ]; then
+    if [ -x "$DIR/Discord/discord" ]; then mode=official
+    elif flatpak info "$FLATPAK" >/dev/null 2>&1; then mode=flathub
+    else mode=official; fi
+fi
+
+case "$mode" in
+    flathub)
+        flatpak info "$FLATPAK" >/dev/null 2>&1 \
+            || flatpak install --system --noninteractive -y flathub "$FLATPAK"
+        exec nekozame-apps-theme discord ;;
+    update) [ -x "$DIR/Discord/discord" ] || exit 0 ;;
+    official) ;;
+    *) echo "nekozame-discord [official|flathub|update]" >&2; exit 2 ;;
+esac
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Discord's download is a small launcher that fetches the real app and keeps it up to
+# date by itself (into ~/.config/discord/app-<version>): it only has to be put in place once
+if [ ! -x "$DIR/Discord/discord" ]; then
+    curl -fsSL --retry 3 -o "$tmp/discord.tar.gz" "$URL"
+    mkdir -p "$tmp/x" && tar -xzf "$tmp/discord.tar.gz" -C "$tmp/x"
+    [ -x "$tmp/x/Discord/discord" ] || { echo "the download has no Discord in it" >&2; exit 1; }
+    mkdir -p "$DIR"
+    rm -rf "$DIR/Discord"
+    mv "$tmp/x/Discord" "$DIR/Discord"
+    echo "  ✓ Discord's own app, in ${DIR/#$HOME/~}/Discord"
+fi
+
+# your Discord folder from the flatpak (logins, settings), once, if this one has none yet
+FP="$HOME/.var/app/$FLATPAK/config/discord"
+if [ ! -e "$CONF/discord" ] && [ -d "$FP" ]; then
+    mkdir -p "$CONF"
+    cp -a "$FP" "$CONF/discord"
+    rm -f "$CONF/discord"/Singleton*
+    echo "  ✓ your Discord folder, copied from the Flathub one"
+fi
+# and your Vencord settings and themes, once
+FPV="$HOME/.var/app/$FLATPAK/config/Vencord"
+if [ ! -e "$CONF/Vencord" ] && [ -d "$FPV" ]; then
+    cp -a "$FPV" "$CONF/Vencord"
+    echo "  ✓ your Vencord settings, copied from the Flathub one"
+fi
+
+# Vencord, back in after every update: into the newest app the launcher fetched, once it's
+# done (a patched file in the middle of an update makes the update fail). before Discord's
+# first start there's no app yet: then the timer puts it in later
+APP=$(ls -d "$CONF/discord"/app-*/ 2>/dev/null | sort -V | tail -1 || true)
+APP=${APP%/}
+RES=""
+[ -n "$APP" ] && RES=$(dirname "$(find "$APP" -maxdepth 3 \( -name app.asar -o -name _app.asar \) 2>/dev/null | head -1)" 2>/dev/null || true)
+next=$(sed -n 's/^next = "\(.*\)"/\1/p' "$CONF/discord/install-state/app.toml" 2>/dev/null || true)
+if [ -n "$APP" ] && [ -d "$RES" ] && [ ! -f "$RES/_app.asar" ] && { [ -z "$next" ] || [ "app-$next" = "$(basename "$APP")" ]; }; then
+    curl -fsSL --retry 3 -o "$tmp/vencord" https://github.com/Vendicated/VencordInstaller/releases/latest/download/VencordInstallerCli-linux
+    chmod +x "$tmp/vencord"
+    "$tmp/vencord" -install -location "$(dirname "$RES")" </dev/null >/dev/null
+    echo "  ✓ Vencord in (from Discord's next start)"
+elif [ -z "$APP" ] && [ "$mode" = official ]; then
+    echo "  · open Discord once: it fetches itself, and Vencord goes in within 15 minutes"
+fi
+
+# the nekozame theme, turned on next to any other themes you have on. a theme file of
+# your own under the same name is kept
+if [ -f "$THEME" ]; then
+    mkdir -p "$CONF/Vencord/themes" "$CONF/Vencord/settings"
+    t="$CONF/Vencord/themes/nekozame.theme.css"
+    if [ ! -e "$t" ] || grep -qs "@name nekozame" "$t"; then
+        cmp -s "$THEME" "$t" || cp "$THEME" "$t"
+    fi
+    python3 - "$CONF/Vencord/settings/settings.json" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+s = json.load(open(p)) if os.path.exists(p) else {}
+t = s.setdefault("enabledThemes", [])
+if "nekozame.theme.css" not in t:
+    t.append("nekozame.theme.css")
+    json.dump(s, open(p, "w"), indent=4)
+PY
+fi
+
+# in the app menu under the flatpak's name, so this one opens in its place
+mkdir -p "$APPS"
+cat > "$APPS/$FLATPAK.desktop.new" <<DESKTOP
+[Desktop Entry]
+Name=Discord
+GenericName=Internet Messenger
+Comment=All-in-one voice and text chat
+Exec=$DIR/Discord/discord --url -- %u
+Icon=$DIR/Discord/discord.png
+Type=Application
+Categories=Network;InstantMessaging;
+MimeType=x-scheme-handler/discord;
+StartupWMClass=discord
+DESKTOP
+if cmp -s "$APPS/$FLATPAK.desktop.new" "$APPS/$FLATPAK.desktop"; then
+    rm "$APPS/$FLATPAK.desktop.new"
+else
+    mv "$APPS/$FLATPAK.desktop.new" "$APPS/$FLATPAK.desktop"
+fi

@@ -3,7 +3,8 @@
 # files Vencord hooks into, and Discord comes back black, without its theme). Only where
 # Vencord was put in before (nekozame-apps-theme discord), and Discord is never closed:
 # it takes from Discord's next start.
-#   nekozame-vencord          Discord installed for you (nekozame-vencord.timer, a user timer)
+#   nekozame-vencord          Discord installed for you (nekozame-vencord.timer, a user timer):
+#                             Discord's own app (nekozame-discord) and the Flathub one
 #   nekozame-vencord system   Discord installed for everyone (nekozame-vencord-system.timer, as root)
 set -uo pipefail
 APP=com.discordapp.Discord
@@ -11,6 +12,7 @@ if [ "${1:-}" = system ]; then
     [ -e /var/lib/nekozame/vencord ] || exit 0  # nobody asked for it
     loc=$(flatpak info --system --show-location "$APP" 2>/dev/null) || exit 0
 else
+    nekozame-discord update || true  # Discord's own app, if you have it
     [ -d "$HOME/.var/app/$APP/config/Vencord" ] || exit 0
     loc=$(flatpak info --user --show-location "$APP" 2>/dev/null) || exit 0
 fi

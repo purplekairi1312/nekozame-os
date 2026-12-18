@@ -67,13 +67,15 @@ tabs:
             is_default: "[ \"$(xdg-settings get default-web-browser)\" = helium.desktop ]"
 
       - name: Communication
-        about: "The official Discord app with Vencord and nekozame's theme, kept on after Discord updates."
+        about: "Discord with Vencord and nekozame's theme, kept on after Discord updates."
         items:
           - id: discord
             name: Discord
             summary: "With Vencord and nekozame's theme"
-            flatpak: com.discordapp.Discord
-            after: "nekozame-apps-theme discord"
+            command: "nekozame-discord"
+            check: "test -x ${XDG_DATA_HOME:-$HOME/.local/share}/discord-app/Discord/discord || flatpak info com.discordapp.Discord >/dev/null 2>&1"
+            options:
+              - {id: discord_from, name: Which Discord, kind: menu, values: [{id: official, name: "Discord's own app: shows the game you're playing, and updates itself"}, {id: flathub, name: "Flathub: walled off from the rest, so it can't show your games"}]}
 
       - name: Development
         default: editor

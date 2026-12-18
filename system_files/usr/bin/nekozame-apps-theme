@@ -134,6 +134,11 @@ helium() {
 
 discord() {
     local res vc tmp
+    # Discord's own app (nekozame-discord official): it does its own Vencord and theme
+    if [ -x "${XDG_DATA_HOME:-$HOME/.local/share}/discord-app/Discord/discord" ]; then
+        nekozame-discord update && ok "discord, in nekozame"
+        return
+    fi
     if flatpak info com.discordapp.Discord >/dev/null 2>&1; then
         res=$(flatpak info --show-location com.discordapp.Discord)/files/discord/resources
         vc="$HOME/.var/app/com.discordapp.Discord/config/Vencord"
