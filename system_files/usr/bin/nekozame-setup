@@ -1,202 +1,45 @@
-#!/bin/bash
-# nekozame-setup: setting up nekozame os for your user. opens by itself on the first
-# login; run it again any time with ujust nekozame-setup. what's done stays done.
-#   on for everyone: zen with the privacy extensions, tailscale, sunshine,
-#   doom emacs, the theme and wallpaper, and the theme in zen, discord and bitwig
-#   asked: your screens and the dock (niri), fonts, logging in automatically, emulation, evil mode or another editor, music
-#   production, helium
-set -uo pipefail
-[ -r /usr/share/nekozame-os/colors.sh ] && . /usr/share/nekozame-os/colors.sh  # gum in nekozame's colours
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nekozame"
-DONE="$STATE/setup-done"
+#!/usr/bin/python3
+"""nekozame-setup: setting up nekozame os for your user: your apps and the extras. It opens
+by itself on the first login; open it again any time from the app menu (nekozame Setup),
+with ujust nekozame-setup, or here. What's done stays done.
+  nekozame-setup              the window (in a terminal with no desktop: the terminal version)
+  nekozame-setup --terminal   the terminal version
+  nekozame-setup --first-run  only if it hasn't run yet (the login starts it this way)
+NEKOZAME_SETUP_DRY=1 shows every step and changes nothing.
 
-if [ "${1:-}" = --first-run ]; then
-    [ -e "$DONE" ] && exit 0
-    if [ ! -t 0 ]; then  # from autostart: open in a terminal
-        for t in ghostty konsole; do
-            command -v "$t" >/dev/null && exec "$t" -e "$0" --first-run
-        done
-        exit 0
-    fi
-fi
-mkdir -p "$STATE"
+Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
+"""
+import os
+import shutil
+import sys
 
-pink() { gum style --foreground "#ffc0e5" --bold "$*"; }
-step() { echo; pink "▸ $*"; }
-ask() { gum confirm --default="${2:-true}" "$1"; }  # ask QUESTION [false]
-ok() { echo "  ✓ $*"; }
+sys.path.insert(0, os.environ.get("NEKOZAME_ROOT", "") + "/usr/lib/nekozame-setup")
+import core  # noqa: E402
 
-gum style --border rounded --border-foreground "#ffc0e5" --padding "0 2" \
-    "nekozame os setup 🦈" "" "Enter keeps the default."
-if ! ask "Set up now?"; then
-    touch "$DONE"; exit 0
-fi
-
-step "Shortcuts"
-if [ -f /etc/greetd/config.toml ]; then
-    nekozame-keys
-    echo "  Super+Shift+/ shows them all"
-fi
-
-if [ -n "${NIRI_SOCKET:-}" ] || ls "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/niri.wayland-*.sock >/dev/null 2>&1; then
-    step "Display"
-    if [ -e "$STATE/display-done" ]; then
-        ok "Set"
-    else
-        nekozame-display && touch "$STATE/display-done"
-    fi
-fi
-
-step "Fonts"
-if [ -s "${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/fonts" ]; then
-    ok "Set"
-else
-    nekozame-fonts || true
-fi
-
-# the dock: dms's own, off unless you want it (dms remembers the choice). with one, its
-# icons grow under the mouse (magnification: dms's commands can't set it; dms reads its
-# settings file again when it changes)
-dock_magnify() {
-    python3 - "${XDG_CONFIG_HOME:-$HOME/.config}/dms/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]
-try:
-    s = json.load(open(p))
-except (OSError, ValueError):
+args = sys.argv[1:]
+if "-h" in args or "--help" in args:
+    print(__doc__.split("\n\nCopyright")[0])
     sys.exit(0)
-docks = s.get("dockConfigs") or []
-for d in docks:
-    d["magnification"] = True
-if docks:
-    json.dump(s, open(p, "w"), indent=2)
-PY
-}
-if [ -n "${NIRI_SOCKET:-}" ] || ls "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/niri.wayland-*.sock >/dev/null 2>&1; then
-    step "Dock"
-    NODOCK="No dock"; DOCK="Dock"; HIDING="Auto-hide dock"
-    case "$(dms ipc call dock status 2>/dev/null)" in visible) now="$DOCK" ;; *) now="$NODOCK" ;; esac
-    case "$(gum choose --header "Dock" --selected="$now" "$NODOCK" "$DOCK" "$HIDING")" in
-        "$DOCK") dms ipc call dock reveal >/dev/null && dms ipc call dock manualHide >/dev/null && sleep 1 && dock_magnify &&
-            ok "Dock" ;;
-        "$HIDING") dms ipc call dock reveal >/dev/null && dms ipc call dock autoHide >/dev/null && sleep 1 && dock_magnify &&
-            ok "Auto-hide dock" ;;
-        "$NODOCK") dms ipc call dock hide >/dev/null; ok "No dock" ;;
-    esac
-fi
+first_run = "--first-run" in args
+if first_run and os.path.exists(core.DONE):
+    sys.exit(0)
 
-step "Zen browser"
-if flatpak info app.zen_browser.zen >/dev/null 2>&1; then
-    ok "Installed"
-else
-    flatpak install --system -y flathub app.zen_browser.zen && ok "Installed"
-fi
+terminal = "--terminal" in args
+desktop = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
+if not terminal and desktop:
+    try:
+        import gui
+    except (ImportError, ValueError) as e:  # no gtk 4 / libadwaita: the terminal version
+        print(f"nekozame-setup: no window ({e}), using the terminal", file=sys.stderr)
+    else:
+        sys.exit(gui.main(first_run))
 
-step "Tauon"
-if flatpak info com.github.taiko2k.tauonmb >/dev/null 2>&1; then
-    ok "Installed"
-else
-    flatpak install --system -y flathub com.github.taiko2k.tauonmb && ok "Installed"
-fi
-# it opens your music files
-xdg-mime default com.github.taiko2k.tauonmb.desktop audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg \
-    audio/opus audio/mp4 audio/x-m4a audio/aac audio/wav audio/x-wav audio/x-ape audio/x-wavpack 2>/dev/null
+if not sys.stdin.isatty() and not terminal:
+    # from the login with no window possible: the terminal version in a terminal
+    for t in ("ghostty", "konsole", "kgx", "xterm"):
+        if shutil.which(t):
+            os.execvp(t, [t, "-e", sys.argv[0], "--terminal"] + (["--first-run"] if first_run else []))
+    sys.exit(0)
 
-if [ "$(cat /usr/share/nekozame-os/variant 2>/dev/null)" != deck ]; then  # the deck asks in its first boot
-    step "Decky"
-    if [ -d "$HOME/homebrew/plugins" ] && [ -n "$(ls "$HOME/homebrew/plugins" 2>/dev/null)" ]; then
-        ok "Installed"
-    elif ask "Install Decky? Plugins for Steam: nekozame music, SteamGridDB, TabMaster, ProtonDB Badges" false; then
-        pkexec /usr/libexec/nekozame-decky && ok "Installed"
-    fi
-fi
-
-step "Tailscale"
-if tailscale status >/dev/null 2>&1; then
-    ok "Logged in"
-elif ask "Log in to Tailscale?"; then
-    sudo systemctl enable --now tailscaled
-    sudo tailscale set --operator="$USER"  # tailscale works without sudo after this
-    tailscale login && ok "Logged in"
-fi
-
-step "Sunshine"
-sunshine_on() {
-    local u
-    for u in app-dev.lizardbyte.app.Sunshine.service sunshine.service; do
-        systemctl --user is-enabled -q "$u" 2>/dev/null && return 0
-    done
-    return 1
-}
-if sunshine_on; then
-    ok "On"
-elif ask "Turn on Sunshine? It streams this PC to Moonlight"; then
-    NEKOZAME_SETUP=1 nekozame-sunshine
-fi
-
-if [ "$(cat /usr/share/nekozame-os/variant 2>/dev/null)" = deck ]; then
-    step "Moonlight"
-    if flatpak info com.moonlight_stream.Moonlight >/dev/null 2>&1; then
-        ok "Installed"
-    elif ask "Install Moonlight? It plays games from a PC"; then
-        flatpak install --system -y flathub com.moonlight_stream.Moonlight \
-            && steamos-add-to-steam /var/lib/flatpak/exports/share/applications/com.moonlight_stream.Moonlight.desktop 2>/dev/null
-        ok "Installed"
-    fi
-fi
-
-if [ -f /etc/greetd/config.toml ]; then  # the deck starts in game mode by itself
-    step "Automatic login"
-    if nekozame-autologin status >/dev/null; then
-        ok "On"
-    else
-        sunshine_on && d=true || d=false
-        if ask "Log in automatically?" $d; then
-            nekozame-autologin on
-        fi
-    fi
-fi
-
-step "Emulation"
-if [ -s "$HOME/.config/nekozame/emulation.json" ]; then
-    ok "Set up"
-elif ask "Set up emulation?" false; then
-    nekozame-emulation
-fi
-
-step "Editor"
-if [ -x "$HOME/.config/emacs/bin/doom" ]; then
-    ok "Doom Emacs"
-elif [ -s "$HOME/.config/nekozame/editor" ]; then
-    ok "$(cat "$HOME/.config/nekozame/editor")"
-else
-    DOOM="Doom Emacs"; EVIL="Doom Emacs with vim keys"; OWN="Another editor"
-    case "$(gum choose --header "Editor" --selected="$DOOM" "$DOOM" "$EVIL" "$OWN")" in
-        "$DOOM") nekozame-doom ;;
-        "$EVIL") nekozame-doom --evil ;;
-        "$OWN") nekozame-editor ;;
-    esac
-fi
-
-step "Music production"
-if command -v yabridgectl >/dev/null || [ -x "$HOME/.local/bin/yabridgectl" ]; then
-    ok "Set up"
-elif ask "Set up music production? DAWs and plugins" false; then
-    nekozame-music-production
-fi
-
-step "Theme in apps"
-nekozame-apps-theme
-nekozame-look
-
-step "Helium"
-if [ -x "$HOME/.local/bin/helium" ]; then
-    ok "Installed"
-elif ask "Install Helium? A second browser" false; then
-    nekozame-helium
-fi
-
-touch "$DONE"
-echo; pink "All set <3"
-echo "  More: ujust"
-if [ "${1:-}" = --first-run ]; then read -r -p "  Press Enter to close " _; fi
+import tui  # noqa: E402
+sys.exit(tui.main(first_run))

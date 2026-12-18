@@ -1,7 +1,7 @@
 #!/bin/bash
 # nekozame-fonts: the fonts, everywhere: one for the interface (apps, dms's bar) and one for
 # code (the terminal, editors). all Nerd Fonts, so icons show wherever they're used; each is
-# downloaded when it's picked, into ~/.local/share/fonts. asked by nekozame-setup; run it
+# downloaded when it's picked, into ~/.local/share/fonts. nekozame-setup sets the defaults; run it
 # again any time (ujust nekozame-fonts). your own settings files are only changed where the
 # font goes, after a backup.
 #   nekozame-fonts                       the questions, with a picture of each font

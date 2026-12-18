@@ -1,0 +1,10 @@
+// nekozame os: window rules every nekozame user gets (nekozame-niri-config includes this
+// file once in ~/.config/niri/config.kdl)
+
+// nekozame Setup: floating in the middle, not a tiled column
+window-rule {
+    match app-id="^org\\.nekozame\\.Setup$"
+    open-floating true
+    default-column-width { fixed 1100; }
+    default-window-height { fixed 760; }
+}

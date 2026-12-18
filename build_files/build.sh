@@ -264,6 +264,10 @@ tar -xzf /tmp/dl.tar -C /tmp && rm -f /tmp/dl.tar
 install -m 0755 "/tmp/quickemu-${QUICKEMU}"/{quickemu,quickget,quickreport,chunkcheck} /usr/bin/
 rm -rf "/tmp/quickemu-${QUICKEMU}"
 
+### nekozame Setup (the first-login window): gtk 4 and libadwaita from python, and the
+### catalog reader. most of it is in bazzite already (bazaar uses gtk 4 and libadwaita)
+retry dnf5 -y install python3-gobject gobject-introspection gtk4 libadwaita python3-pyyaml
+
 ### doom emacs: its dependencies (nekozame-setup installs doom itself per user),
 ### and the emacs daemon always running for every user (EDITOR is its client)
 retry dnf5 -y install ripgrep fd-find git

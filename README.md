@@ -16,7 +16,7 @@ Opinionated immutable distro.
 - Other Linux distros' apps with distrobox (an Arch, Ubuntu or Debian box, its apps in your menu)
 - A little catshark swimming as your boot screen and wallpaper, sharp on any screen shape, with the nekozame logo small, big or not at all (`ujust nekozame-wallpaper`) <3
 
-On your first login, a short setup turns all of it on and asks about the optional bits. Run it again with `ujust nekozame-setup`; everything else is under `ujust`.
+On your first login, nekozame Setup opens: pick your apps (Zen and Tauon are ticked for you) and the extras you want, like streaming games, emulation or music production. The look, the shortcuts and your screens are set without asking. Open it again any time from the app menu; everything else is under `ujust`.
 
 [All the software](PACKAGES.md)
 
@@ -65,7 +65,7 @@ systemctl reboot
 
 ## Customizing
 
-- `ujust nekozame-setup` runs the first-login setup again: the optional bits, like music production, Helium or Sunshine.
+- nekozame Setup (in the app menu, or `nekozame-setup`) opens the first-login setup again, for more apps or extras. Over ssh or without a desktop, `nekozame-setup --terminal` asks the same in the terminal. What it offers is in `/usr/share/nekozame-os/setup/catalog.yaml`.
 - `ujust` lists everything else.
 - niri: your config is `~/.config/niri/config.kdl`, and it's yours to change. nekozame's shortcuts are in `/usr/share/nekozame-os/niri/binds.kdl`, which it includes, so they update with the OS.
 - Install apps with Flatpak (Bazaar), or Homebrew for command-line tools. Layering packages with rpm-ostree works too, but slows updates down.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=nekozame Setup
+Comment=Pick your apps and extras
+Exec=/usr/bin/nekozame-setup
+Icon=nekozame
+Categories=System;Settings;
+Keywords=setup;welcome;first;apps;extras;
+StartupNotify=true

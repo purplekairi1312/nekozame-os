@@ -61,7 +61,7 @@ polkit.addRule(function (action, subject) {
 });
 JS
 # nekozame's own setup is for after installing, not the live desktop
-rm -f /etc/xdg/autostart/nekozame-setup.desktop
+rm -f /etc/xdg/autostart/nekozame-setup.desktop /usr/share/applications/org.nekozame.Setup.desktop
 # dms's "What's New" page (once per dms release, for whoever isn't new to it) covered the
 # welcome: the live user has seen this release's
 dms_line="$(rpm -q --qf '%{VERSION}' dms | grep -oE '^[0-9]+\.[0-9]+')"

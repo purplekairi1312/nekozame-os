@@ -1,9 +1,13 @@
 #!/bin/bash
 # nekozame-display: your screens in niri (scale, refresh rate, variable refresh), the size
-# of the mouse pointer and of dms's bar. asked by nekozame-setup; run it again any time (ujust nekozame-display).
+# of the mouse pointer and of dms's bar. nekozame-setup sets it without asking (--auto); run it again any time (ujust nekozame-display).
 # the screens go in niri's dms/outputs.kdl, the file dms's own Displays settings use too (the
 # old one is kept as outputs.kdl.bak); niri picks it up straight away, no logging out
+#   nekozame-display          the questions
+#   nekozame-display --auto   no questions: the suggested scale, the highest refresh rate,
+#                             variable refresh as it is, pointer 32, the bar as it is
 set -euo pipefail
+AUTO=""; [ "${1:-}" = --auto ] && AUTO=1
 [ -r /usr/share/nekozame-os/colors.sh ] && . /usr/share/nekozame-os/colors.sh  # gum in nekozame's colours
 # in tmux or over ssh, niri's variables aren't passed on: found from its socket
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -60,16 +64,19 @@ while IFS='|' read -r ident what res rates vrr_ok vrr_on now suggested; do
         choices="$choices$c
 "
     done
-    scale=$(printf '%s' "$choices" | gum choose --header "Scale (now $now)" --selected="$sel")
+    if [ -n "$AUTO" ]; then scale="$sel"
+    else scale=$(printf '%s' "$choices" | gum choose --header "Scale (now $now)" --selected="$sel"); fi
     scale="${scale%% *}"
     # refresh rate: the highest unless you pick another
     top="${rates%% *}"
-    rate=$(printf '%s Hz\n' $rates | gum choose --header "Refresh rate at $res" --selected="$top Hz")
+    if [ -n "$AUTO" ]; then rate="$top Hz"
+    else rate=$(printf '%s Hz\n' $rates | gum choose --header "Refresh rate at $res" --selected="$top Hz"); fi
     rate="${rate%% *}"
     vrr=false
     if [ "$vrr_ok" = True ]; then
         [ "$vrr_on" = True ] && d=true || d=false
-        gum confirm --default=$d "Variable refresh rate? Some screens flicker with it" && vrr=true
+        if [ -n "$AUTO" ]; then vrr=$d
+        else gum confirm --default=$d "Variable refresh rate? Some screens flicker with it" && vrr=true; fi
     fi
     blocks="$blocks
 output \"$ident\" {
@@ -118,7 +125,8 @@ theme="${theme:-nekozame-cursors}"
 now=$(sed -n 's/^ *xcursor-size \([0-9]*\)/\1/p' "$CURSOR" 2>/dev/null)
 now="${now:-24}"
 case "$now" in 24|32) sel="32 (suggested)" ;; *) sel="$now" ;; esac
-size=$(printf '%s\n' 24 "32 (suggested)" 48 64 | gum choose --header "Pointer size (now $now)" --selected="$sel")
+if [ -n "$AUTO" ]; then size="$sel"
+else size=$(printf '%s\n' 24 "32 (suggested)" 48 64 | gum choose --header "Pointer size (now $now)" --selected="$sel"); fi
 size="${size%% *}"
 [ -f "$CURSOR" ] && cp "$CURSOR" "$CURSOR.bak"
 printf '// nekozame-display\ncursor {\n    xcursor-theme "%s"\n    xcursor-size %s\n}\n' "$theme" "$size" > "$CURSOR"
@@ -148,7 +156,9 @@ fi
 
 # the bar: on top of the scale, dms's own spacing and its text size
 echo; pink "▸ The bar"
-if dms ipc call settings get density >/dev/null 2>&1; then
+if [ -n "$AUTO" ]; then
+    ok "As it is"
+elif dms ipc call settings get density >/dev/null 2>&1; then
     cur=$(dms ipc call settings get density | tr -d '"')
     SP="Spacious" CO="Comfortable (dms's own)" CM="Compact" DE="Dense"
     case "$cur" in spacious) sel=$SP ;; compact) sel=$CM ;; dense) sel=$DE ;; *) sel=$CO ;; esac

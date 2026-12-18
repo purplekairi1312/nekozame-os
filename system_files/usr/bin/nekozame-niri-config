@@ -19,6 +19,10 @@ if [ ! -e "$D/.firstlaunch" ]; then
     # covered nekozame's setup on the very first login); the next release's still shows
     line="$(rpm -q --qf '%{VERSION}' dms 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+')" && touch "$D/.changelog-$line"
 fi
+# nekozame's window rules (nekozame Setup floating...), for every config, old ones too
+if ! grep -q /usr/share/nekozame-os/niri/rules.kdl "$CONFIG"; then
+    printf '\n// nekozame os: window rules\ninclude optional=true "/usr/share/nekozame-os/niri/rules.kdl"\n' >> "$CONFIG"
+fi
 [ -e "$DONE" ] && exit 0
 mkdir -p "$(dirname "$DONE")"
 cp "$CONFIG" "$CONFIG.before-nekozame"

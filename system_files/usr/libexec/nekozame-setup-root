@@ -1,0 +1,46 @@
+#!/bin/bash
+# nekozame-setup-root JOB...: the part of nekozame Setup that needs the admin password,
+# all in one go so the password is asked once. run by pkexec (its policy is
+# org.nekozame.setup); works only for the user who started it, and only these jobs:
+#   tailscale     turn tailscale on, and let you run it without a password
+#   input-group   the input group, which nekozame's shortcuts (xremap) need
+#   autologin     log you in to niri automatically at boot
+#   decky         install decky and nekozame's plugins
+# Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
+set -uo pipefail
+[ -n "${PKEXEC_UID:-}" ] || { echo "run through pkexec" >&2; exit 2; }
+user="$(id -nu "$PKEXEC_UID")"
+fail=0
+step() { echo "== $1"; }
+
+for job in "$@"; do
+    case "$job" in
+        tailscale)
+            step "Tailscale"
+            systemctl enable --now tailscaled && tailscale set --operator="$user" || fail=1 ;;
+        input-group)
+            step "Keyboard shortcuts"
+            if ! id -nG "$user" | grep -qw input; then
+                # on an image-based system the group lives in /usr/lib/group until it's copied over
+                grep -q '^input:' /etc/group || grep '^input:' /usr/lib/group >> /etc/group
+                usermod -aG input "$user" || fail=1
+            fi ;;
+        autologin)
+            step "Log in automatically"
+            if [ -f /etc/greetd/config.toml ]; then
+                python3 - "$user" <<'PY' || fail=1
+import re, sys
+p = "/etc/greetd/config.toml"
+s = re.sub(r"\n?\[initial_session\][^\[]*", "", open(p).read()).rstrip() + "\n"
+s += f'\n[initial_session]\nuser = "{sys.argv[1]}"\ncommand = "niri-session"\n'
+open(p, "w").write(s)
+PY
+            fi ;;
+        decky)
+            step "Decky"
+            /usr/libexec/nekozame-decky || fail=1 ;;
+        *)
+            echo "unknown job: $job" >&2; fail=1 ;;
+    esac
+done
+exit $fail

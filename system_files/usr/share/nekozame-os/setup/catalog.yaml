@@ -1,0 +1,98 @@
+# nekozame Setup's apps and extras. Edit this file to change what the setup offers:
+# the window and the terminal version both read it.
+#
+# apps: one entry per category, a few picks each. Flathub apps by their Flathub id.
+#   pick: true    ticked from the start (nekozame's own picks)
+#   script: CMD   not a Flathub app: CMD installs it for your user (and `check` says
+#                 whether it's there already)
+#   after: CMD    runs once it's installed
+#   variants      only on these images (amd, nvidia, deck); all when left out
+# extras: things that aren't apps. Each is a switch, off unless turned on.
+#   variants      only on these images (amd, nvidia, deck); all when left out
+#   runs: root    needs the admin password (asked once for everything)
+#   runs: user    runs as you
+#   runs: later   opens in its own window after the rest, because it asks more
+
+apps:
+  - category: Browsers
+    items:
+      - {id: app.zen_browser.zen, name: Zen, summary: "Firefox-based, with ad blocking", pick: true}
+      - {id: org.mozilla.firefox, name: Firefox, summary: "The web browser from Mozilla"}
+      - {id: io.gitlab.librewolf-community, name: LibreWolf, summary: "Firefox focused on privacy"}
+      - {id: helium, name: Helium, summary: "Chromium-based, light and private", script: nekozame-helium, check: "test -x $HOME/.local/bin/helium"}
+      - {id: io.github.ungoogled_software.ungoogled_chromium, name: Ungoogled Chromium, summary: "Chromium without Google"}
+      - {id: org.torproject.torbrowser-launcher, name: Tor Browser, summary: "Browse through the Tor network"}
+  - category: Music
+    items:
+      - {id: com.github.taiko2k.tauonmb, name: Tauon, summary: "Music player for big libraries", pick: true,
+         after: "xdg-mime default com.github.taiko2k.tauonmb.desktop audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/opus audio/mp4 audio/x-m4a audio/aac audio/wav audio/x-wav audio/x-ape audio/x-wavpack"}
+      - {id: org.strawberrymusicplayer.strawberry, name: Strawberry, summary: "Music player and collection manager"}
+      - {id: io.bassi.Amberol, name: Amberol, summary: "Plays music, and nothing else"}
+      - {id: org.fooyin.fooyin, name: Fooyin, summary: "A music player you can rearrange"}
+  - category: Chat
+    items:
+      - {id: com.discordapp.Discord, name: Discord, summary: "Voice and text chat"}
+      - {id: org.signal.Signal, name: Signal, summary: "Private messages"}
+      - {id: im.riot.Riot, name: Element, summary: "Chat on Matrix"}
+      - {id: org.telegram.desktop, name: Telegram, summary: "Messages in the cloud"}
+  - category: Games
+    items:
+      - {id: com.heroicgameslauncher.hgl, name: Heroic, summary: "Epic, GOG and Amazon games"}
+      - {id: net.lutris.Lutris, name: Lutris, summary: "Games from everywhere in one place"}
+      - {id: com.usebottles.bottles, name: Bottles, summary: "Microsoft Windows programs"}
+      - {id: com.vysp3r.ProtonPlus, name: ProtonPlus, summary: "Proton and Wine versions"}
+      - {id: com.moonlight_stream.Moonlight, name: Moonlight, summary: "Play games from another PC",
+         after: "! command -v steamos-add-to-steam >/dev/null || steamos-add-to-steam /var/lib/flatpak/exports/share/applications/com.moonlight_stream.Moonlight.desktop"}
+  - category: Office
+    items:
+      - {id: org.libreoffice.LibreOffice, name: LibreOffice, summary: "Documents, sheets and slides"}
+      - {id: org.onlyoffice.desktopeditors, name: ONLYOFFICE, summary: "Office files, Microsoft style"}
+      - {id: net.cozic.joplin_desktop, name: Joplin, summary: "Notes and to-dos"}
+      - {id: org.mozilla.Thunderbird, name: Thunderbird, summary: "Mail and calendar"}
+  - category: Graphics
+    items:
+      - {id: org.kde.krita, name: Krita, summary: "Digital painting"}
+      - {id: org.gimp.GIMP, name: GIMP, summary: "Photo editing"}
+      - {id: org.inkscape.Inkscape, name: Inkscape, summary: "Vector drawing"}
+      - {id: org.blender.Blender, name: Blender, summary: "3D modelling and animation"}
+  - category: Video
+    items:
+      - {id: org.videolan.VLC, name: VLC, summary: "Plays almost any video"}
+      - {id: org.kde.kdenlive, name: Kdenlive, summary: "Video editing"}
+      - {id: com.obsproject.Studio, name: OBS Studio, summary: "Record and stream your screen"}
+      - {id: fr.handbrake.ghb, name: HandBrake, summary: "Convert videos"}
+
+extras:
+  - id: sunshine
+    name: Stream games
+    summary: "Play this PC on a phone, TV or laptop"
+    variants: [amd, nvidia]
+    runs: user
+    command: "NEKOZAME_SETUP=1 nekozame-sunshine"
+    check: "systemctl --user is-enabled -q sunshine.service || systemctl --user is-enabled -q app-dev.lizardbyte.app.Sunshine.service"
+  - id: emulation
+    name: Emulation
+    summary: "Old consoles, with your saves synced"
+    runs: later
+    command: "nekozame-emulation"
+    check: "test -s $HOME/.config/nekozame/emulation.json"
+  - id: decky
+    name: Decky
+    summary: "Plugins for Steam"
+    variants: [amd, nvidia]
+    runs: root
+    command: "/usr/libexec/nekozame-decky"
+    check: "test -f /etc/systemd/system/plugin_loader.service"
+  - id: music
+    name: Music production
+    summary: "DAWs, plugins and low-latency audio"
+    runs: later
+    command: "nekozame-music-production"
+    check: "command -v yabridgectl >/dev/null || test -x $HOME/.local/bin/yabridgectl"
+  - id: autologin
+    name: Log in automatically
+    summary: "No password at start-up"
+    variants: [amd, nvidia]
+    runs: root
+    command: "autologin"
+    check: "nekozame-autologin status >/dev/null"
