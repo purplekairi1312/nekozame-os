@@ -9,6 +9,13 @@ dnf -qy versionlock clear
 dnf -qy versionlock add quickshell dms
 dnf install -qy --enable-repo=fedora-cisco-openh264 --allowerasing firefox anaconda-live libblockdev-{btrfs,lvm,dm}
 mkdir -p /var/lib/rpm-state  # for Anaconda's web interface
+# its last page asks for feedback on Fedora's installer, with a QR code to Fedora's survey:
+# not for nekozame os, so that part is hidden (cockpit serves the gzipped stylesheet as it is)
+css=/usr/share/cockpit/anaconda-webui/index.css.gz
+if [ -f "$css" ]; then
+    { zcat "$css"; echo ".feedback-section{display:none!important}"; } | gzip -9 >/tmp/index.css.gz
+    mv /tmp/index.css.gz "$css"
+fi
 # cage: what shows the installer with basic graphics (nekozame-live-session)
 dnf install -qy --setopt=install_weak_deps=0 qrencode yad cage
 
