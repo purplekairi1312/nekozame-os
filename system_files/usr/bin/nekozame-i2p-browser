@@ -1,0 +1,73 @@
+#!/bin/bash
+# nekozame-i2p-browser: your browser (zen or helium) in a window of its own that goes through
+# i2pd, for .i2p sites. its own profile, so your usual browsing never goes through i2p and
+# i2p sites never see your usual cookies. the same extensions and look as your browser.
+#   nekozame-i2p-browser [URL]     open it (the i2pd console when no URL)
+#   nekozame-i2p-browser --install the menu entry "I2P Browser"
+# Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
+set -euo pipefail
+PROXY=127.0.0.1:4444
+CONSOLE=http://127.0.0.1:7070
+APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+
+if [ "${1:-}" = --install ]; then
+    mkdir -p "$APPS"
+    cat > "$APPS/nekozame-i2p-browser.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=I2P Browser
+Comment=Your browser through I2P, for .i2p sites
+Exec=nekozame-i2p-browser %u
+Icon=nekozame
+Categories=Network;WebBrowser;
+EOF
+    echo "I2P Browser is in the app menu"
+    exit 0
+fi
+
+systemctl is-active -q i2pd.service || {
+    echo "i2pd isn't running: sudo systemctl enable --now i2pd (or tick I2P in nekozame Setup)" >&2
+    exit 1
+}
+url="${1:-$CONSOLE}"
+
+if flatpak info app.zen_browser.zen >/dev/null 2>&1; then
+    base="$HOME/.var/app/app.zen_browser.zen/config/zen"
+    [ -d "$base" ] || base="$HOME/.var/app/app.zen_browser.zen/.zen"
+    prof=$(find "$base" -maxdepth 1 -type d -name '*.i2p' 2>/dev/null | head -1)
+    if [ -z "$prof" ]; then
+        flatpak run app.zen_browser.zen --headless -CreateProfile i2p >/dev/null 2>&1 || true
+        prof=$(find "$base" -maxdepth 1 -type d -name '*.i2p' | head -1)
+        [ -n "$prof" ] || { echo "couldn't make Zen's i2p profile" >&2; exit 1; }
+    fi
+    # everything through i2pd's proxy, nothing around it: no dns of its own, no webrtc,
+    # no prefetching, and no https-only (i2p sites are plain http; i2p itself encrypts)
+    cat > "$prof/user.js" <<EOF
+user_pref("network.proxy.type", 1);
+user_pref("network.proxy.http", "127.0.0.1");
+user_pref("network.proxy.http_port", 4444);
+user_pref("network.proxy.ssl", "127.0.0.1");
+user_pref("network.proxy.ssl_port", 4444);
+user_pref("network.proxy.share_proxy_settings", true);
+user_pref("network.proxy.no_proxies_on", "");
+user_pref("network.proxy.socks_remote_dns", true);
+user_pref("network.dns.disablePrefetch", true);
+user_pref("network.prefetch-next", false);
+user_pref("media.peerconnection.enabled", false);
+user_pref("dom.security.https_only_mode", false);
+user_pref("browser.fixup.domainsuffixwhitelist.i2p", true);
+user_pref("browser.startup.homepage", "$CONSOLE");
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+EOF
+    # nekozame's look, as in your usual profile
+    [ -f /usr/share/nekozame-os/zen/userChrome.css ] && mkdir -p "$prof/chrome" \
+        && cp /usr/share/nekozame-os/zen/userChrome.css "$prof/chrome/userChrome.css"
+    exec flatpak run app.zen_browser.zen --no-remote -P i2p "$url"
+elif [ -x "$HOME/.local/bin/helium" ]; then
+    exec "$HOME/.local/bin/helium" --user-data-dir="${XDG_CONFIG_HOME:-$HOME/.config}/nekozame-i2p-helium" \
+        --proxy-server="http://$PROXY" \
+        --force-webrtc-ip-handling-policy=disable_non_proxied_udp "$url"
+else
+    echo "no Zen or Helium: pick one in nekozame Setup" >&2
+    exit 1
+fi

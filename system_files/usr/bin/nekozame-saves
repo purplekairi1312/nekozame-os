@@ -454,8 +454,26 @@ class Sync:
 
 # --- commands ------------------------------------------------------------------
 
+def setup_answers():
+    """nekozame Setup's Games tab: the answers instead of the questions, or None."""
+    e = os.environ
+    kind = e.get("NEKOZAME_ANSWER_SAVES")
+    if kind == "folder":
+        return {"type": "folder", "path": os.path.expanduser(e.get("NEKOZAME_ANSWER_SAVES_FOLDER", ""))}
+    if kind == "webdav":
+        return {"type": "webdav", "url": e.get("NEKOZAME_ANSWER_WEBDAV_URL", ""),
+                "user": e.get("NEKOZAME_ANSWER_WEBDAV_USER", ""),
+                "password": e.pop("NEKOZAME_ANSWER_WEBDAV_PASSWORD", "")}
+    if kind == "retroarch" and retroarch():
+        return {"type": "retroarch"}
+    return None
+
+
 def setup():
     s = settings()
+    answered = setup_answers()
+    if answered:
+        return save_remote(answered)
     say("where should your saves live, so every machine has them?")
     ra = retroarch()
     options = []
@@ -471,6 +489,10 @@ def setup():
         import getpass
         pick = {"type": "webdav", "url": input("address: ").strip(), "user": input("user: ").strip(),
                 "password": getpass.getpass("password: ")}
+    return save_remote(pick)
+
+
+def save_remote(pick):
     cfg = {}
     try:
         cfg = json.load(open(CONFIG))

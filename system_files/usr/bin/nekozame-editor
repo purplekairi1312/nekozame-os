@@ -28,7 +28,8 @@ esac
 
 mkdir -p "$(dirname "$CONF")"; echo "$cmd" > "$CONF"
 systemctl --user mask --now emacs.service 2>/dev/null || true
-if [ -d "$HOME/.config/emacs" ] && gum confirm "Remove Doom Emacs? ~/.config/doom stays"; then
+# nekozame Setup keeps doom: there you ticked the editors you want
+if [ -z "${NEKOZAME_SETUP:-}" ] && [ -d "$HOME/.config/emacs" ] && gum confirm "Remove Doom Emacs? ~/.config/doom stays"; then
     rm -rf "$HOME/.config/emacs"
 fi
 echo "Editor: $cmd, from the next login"

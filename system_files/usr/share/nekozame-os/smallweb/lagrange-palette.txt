@@ -1,0 +1,36 @@
+# nekozame's colours for Lagrange's window (nekozame-smallweb put this here; edit it freely).
+# the format is in Lagrange's help, under palette.txt.
+
+# Dark
+
+black:      #3b3349
+gray25:     #4f4562
+gray50:     #685c7f
+gray75:     #b3a7cb
+white:      #ffffff
+brown:      #a0708f
+orange:     #ffc0e5
+teal:       #6a8aa3
+cyan:       #b8e4ff
+yellow:     #fff1b0
+red:        #ffb3c8
+magenta:    #e3ccff
+blue:       #b8e4ff
+green:      #c8f7dc
+
+# Light
+
+black:      0       0       0
+gray25:     75      75      75
+gray50:     150     150     150
+gray75:     235     235     235
+white:      255     255     255
+brown:      210     120     10
+orange:     235     215     200
+teal:       10      110     130
+cyan:       170     215     220
+yellow:     255     255     32
+red:        255     64      64
+magenta:    255     0       255
+blue:       132     132     255
+green:      0       150     0

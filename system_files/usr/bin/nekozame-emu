@@ -1131,8 +1131,10 @@ def achievements(argv):
         if not user:
             return 1
         import getpass
-        pw = (gum("input", "--password", "--header", f"Password for {user} (only used to log in, not kept)")
-              if shutil.which("gum") and sys.stdin.isatty() else getpass.getpass("Password (not kept): "))
+        # nekozame Setup's Games tab gives it here; otherwise it's asked
+        pw = os.environ.pop("NEKOZAME_ANSWER_RA_PASSWORD", "") or (
+            gum("input", "--password", "--header", f"Password for {user} (only used to log in, not kept)")
+            if shutil.which("gum") and sys.stdin.isatty() else getpass.getpass("Password (not kept): "))
         if not pw:
             return 1
         req = urllib.request.Request("https://retroachievements.org/dorequest.php",

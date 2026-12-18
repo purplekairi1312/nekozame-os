@@ -1,0 +1,129 @@
+#!/bin/bash
+# nekozame-smallweb: gemini, gopher and finger apps in nekozame's colours, all with the same
+# bookmarks (/usr/share/nekozame-os/smallweb/bookmarks.gmi). your own settings and bookmarks
+# are kept: colours only go where you have none, bookmarks are only added, never removed.
+#   nekozame-smallweb [lagrange|telescope|bombadillo|offpunk]...   set them up (all: no argument)
+#   nekozame-smallweb install telescope|bombadillo|offpunk         install a terminal one first
+# lagrange's colours are its window's (palette.txt); the terminal ones use the terminal's
+# colours, which are nekozame's in ghostty.
+# Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
+set -uo pipefail
+S=/usr/share/nekozame-os/smallweb
+BOOKMARKS="$S/bookmarks.gmi"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+BREW=/home/linuxbrew/.linuxbrew/bin/brew
+ok() { echo "  ✓ $*"; }
+note() { echo "  · $*"; }
+
+links() {  # the bookmarks as "url<TAB>title" lines
+    sed -n 's/^=>[[:space:]]*\([^[:space:]]*\)[[:space:]]*\(.*\)$/\1\t\2/p' "$BOOKMARKS"
+}
+
+get_app() {
+    case "$1" in
+        telescope|offpunk)
+            command -v "$1" >/dev/null && { ok "$1 is here"; return 0; }
+            echo "$1 comes with nekozame os: update (ujust update) and try again" >&2; return 1 ;;
+        bombadillo)
+            command -v bombadillo >/dev/null && { ok "bombadillo is here"; return 0; }
+            [ -x "$BREW" ] || { echo "Homebrew isn't ready yet. Try again in a few minutes." >&2; return 1; }
+            "$BREW" install bombadillo ;;
+        *) echo "nekozame-smallweb install telescope|bombadillo|offpunk" >&2; return 1 ;;
+    esac
+}
+
+set_lagrange() {
+    local dir="$HOME/.var/app/fi.skyjake.Lagrange/config/lagrange"
+    flatpak info fi.skyjake.Lagrange >/dev/null 2>&1 || { note "no Lagrange (fi.skyjake.Lagrange)"; return; }
+    mkdir -p "$dir"
+    if [ -e "$dir/palette.txt" ]; then
+        note "lagrange: your own palette.txt is kept"
+    else
+        cp "$S/lagrange-palette.txt" "$dir/palette.txt"
+    fi
+    # bookmarks.ini (its own toml): add the ones it doesn't have, with new ids after its own
+    python3 - "$dir/bookmarks.ini" "$BOOKMARKS" <<'PY'
+import os, re, sys, time
+path, src = sys.argv[1], sys.argv[2]
+text = open(path).read() if os.path.exists(path) else "recentfolder = 0\n\n"
+have = set(re.findall(r'^url = "(.*)"$', text, re.M))
+ids = [int(x) for x in re.findall(r'^\[(\d+)\]$', text, re.M)]
+n = max(ids, default=0)
+now = int(time.time())
+add = []
+for line in open(src):
+    m = re.match(r'^=>\s*(\S+)\s*(.*)$', line)
+    if not m or m.group(1) in have:
+        continue
+    n += 1
+    title = m.group(2).replace('\\', '\\\\').replace('"', '\\"')
+    add.append(f'[{n}]\nurl = "{m.group(1)}"\ntitle = "{title}"\ntags = ""\nicon = 0x0\n'
+               f'created = {now}  # {time.strftime("%Y-%m-%d")}\n\n')
+if add:
+    if os.path.exists(path):
+        os.replace(path, path + ".bak")
+    with open(path, "w") as f:
+        f.write(text.rstrip("\n") + "\n\n" + "".join(add))
+PY
+    ok "lagrange (restart it)"
+}
+
+set_telescope() {
+    local c="$CONF/telescope/config" b="$DATA/telescope/bookmarks.gmi" url title
+    command -v telescope >/dev/null || { note "no Telescope"; return; }
+    mkdir -p "$(dirname "$c")" "$(dirname "$b")"
+    if [ -e "$c" ]; then note "telescope: your own config is kept"; else cp "$S/telescope.conf" "$c"; fi
+    touch "$b"
+    while IFS=$'\t' read -r url title; do
+        grep -qF "=> $url " "$b" || grep -qxF "=> $url" "$b" || echo "=> $url $title" >> "$b"
+    done < <(links)
+    ok "telescope"
+}
+
+set_bombadillo() {
+    local ini="$HOME/.bombadillo.ini" url title
+    command -v bombadillo >/dev/null || { note "no Bombadillo"; return; }
+    [ -e "$ini" ] || printf '[BOOKMARKS]\n' > "$ini"
+    grep -q '^\[BOOKMARKS\]' "$ini" || printf '\n[BOOKMARKS]\n' >> "$ini"
+    cp "$ini" "$ini.bak"
+    while IFS=$'\t' read -r url title; do
+        grep -qF "=$url" "$ini" && continue
+        # its bookmarks are title=url lines under [BOOKMARKS]; titles can't hold "="
+        python3 - "$ini" "${title//=/-}" "$url" <<'PY'
+import sys
+p, t, u = sys.argv[1:]
+s = open(p).read()
+i = s.index("[BOOKMARKS]\n") + len("[BOOKMARKS]\n")
+j = s.find("\n[", i)          # the end of the section: the next one, or the end of the file
+j = len(s) if j < 0 else j
+body = s[i:j].rstrip("\n")
+body = (body + "\n" if body else "") + f"{t}={u}\n"
+rest = "\n" + s[j:].lstrip("\n") if j < len(s) else ""
+open(p, "w").write(s[:i] + body + rest)
+PY
+    done < <(links)
+    ok "bombadillo"
+}
+
+set_offpunk() {
+    local rc="$CONF/offpunk/offpunkrc" b="$DATA/offpunk/lists/bookmarks.gmi" url title
+    command -v offpunk >/dev/null || { note "no Offpunk"; return; }
+    mkdir -p "$(dirname "$rc")" "$(dirname "$b")"
+    if [ -e "$rc" ]; then note "offpunk: your own offpunkrc is kept"; else cp "$S/offpunkrc" "$rc"; fi
+    [ -e "$b" ] || printf '# Bookmarks\n\n' > "$b"
+    while IFS=$'\t' read -r url title; do
+        grep -qF "=> $url" "$b" || echo "=> $url $title" >> "$b"
+    done < <(links)
+    ok "offpunk"
+}
+
+if [ "${1:-}" = install ]; then
+    shift; for a in "$@"; do get_app "$a" || exit 1; done; exit 0
+fi
+for a in ${@:-lagrange telescope bombadillo offpunk}; do
+    case "$a" in
+        lagrange|telescope|bombadillo|offpunk) "set_$a" ;;
+        *) echo "nekozame-smallweb [lagrange|telescope|bombadillo|offpunk]" >&2; exit 1 ;;
+    esac
+done

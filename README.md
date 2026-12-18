@@ -16,7 +16,15 @@ Opinionated immutable distro.
 - Other Linux distros' apps with distrobox (an Arch, Ubuntu or Debian box, its apps in your menu)
 - A little catshark swimming as your boot screen and wallpaper, sharp on any screen shape, with the nekozame logo small, big or not at all (`ujust nekozame-wallpaper`) <3
 
-On your first login, nekozame Setup opens: pick your apps (Zen and Tauon are ticked for you) and the extras you want, like streaming games, emulation or music production. The look, the shortcuts and your screens are set without asking. Open it again any time from the app menu; everything else is under `ujust`.
+On your first login, nekozame Setup opens, in five tabs:
+
+- Applications: the apps nekozame sets up itself (Zen or Helium or both, Tauon, Discord with Vencord, Gemini and Gopher apps, Tor, I2P...). Whatever you tick gets nekozame's settings; where one has to be the default (the browser, `$EDITOR`), a menu under them picks it.
+- Music: DAWs (Bitwig, Reaper, Renoise, Ardour, LMMS) and about 700 plugins from Audinux, all native so every DAW sees every plugin. Sets (synths, guitar, mixing...) tick groups of them; the full list is searchable.
+- Games: Heroic, Moonlight, Sunshine, and nekozame's emulation, with its questions in the window: where the games are (this computer, a folder or a NAS), saves, RetroAchievements, Steam.
+- Containers: distrobox boxes ready for one kind of work (BlackArch, Kali, Parrot, REMnux, forensics, hardware hacking, radio, DaVinci Resolve, science, AI, web dev and more), sharing your home and colours. Each box's choices (BlackArch's tools, a root box or not) are made in the window. `nekozame-box list` shows them all.
+- Tweaks: fonts, screens, the firewall, Wi-Fi and DNS privacy, and how strict the kernel is.
+
+Open it again any time from the app menu; everything else is under `ujust`.
 
 [All the software](PACKAGES.md)
 

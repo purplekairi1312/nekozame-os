@@ -268,6 +268,34 @@ rm -rf "/tmp/quickemu-${QUICKEMU}"
 ### catalog reader. most of it is in bazzite already (bazaar uses gtk 4 and libadwaita)
 retry dnf5 -y install python3-gobject gobject-introspection gtk4 libadwaita python3-pyyaml
 
+### privacy: no weekly "count me" ping to fedora (rpm-ostree's countme timer)
+systemctl mask rpm-ostree-countme.timer 2>/dev/null || true
+[ -f /etc/dnf/dnf.conf ] && { grep -q '^countme' /etc/dnf/dnf.conf && sed -i 's/^countme.*/countme=False/' /etc/dnf/dnf.conf || echo 'countme=False' >> /etc/dnf/dnf.conf; }
+
+### security and the small web (nekozame Setup turns them on): tor and i2pd as services
+### (off until picked), torsocks and proxychains for the terminal, offpunk and telescope
+### for gemini and gopher. i2pd from its own maintainers' copr, as its docs say
+retry dnf5 -y install tor torsocks proxychains-ng offpunk
+retry dnf5 -y copr enable supervillain/i2pd
+retry dnf5 -y install i2pd
+dnf5 -y copr disable supervillain/i2pd
+systemctl disable tor.service i2pd.service 2>/dev/null || true
+# telescope isn't in fedora: built from its release (checked against its sha256), and the
+# build tools that weren't here before are removed again
+TELESCOPE=0.11
+added=""
+for p in gcc make bison pkgconf libretls-devel ncurses-devel openssl-devel; do rpm -q "$p" >/dev/null || added="$added $p"; done
+[ -n "$added" ] && retry dnf5 -y install $added
+retry dnf5 -y install libretls
+dnf5 -y mark user libretls  # stays when the -devel goes
+retry curl -fsSL -o /tmp/telescope.tar.gz "https://github.com/telescope-browser/telescope/releases/download/${TELESCOPE}/telescope-${TELESCOPE}.tar.gz"
+retry curl -fsSL -o /tmp/telescope.sha256 "https://github.com/telescope-browser/telescope/releases/download/${TELESCOPE}/telescope-${TELESCOPE}.tar.gz.sha256"
+(cd /tmp && grep -o '[0-9a-f]\{64\}' telescope.sha256 | head -1 | sed 's/$/  telescope.tar.gz/' | sha256sum -c -)
+tar -xzf /tmp/telescope.tar.gz -C /tmp
+(cd "/tmp/telescope-${TELESCOPE}" && ./configure --prefix=/usr && make -j"$(nproc)" && make install)
+rm -rf /tmp/telescope.tar.gz /tmp/telescope.sha256 "/tmp/telescope-${TELESCOPE}"
+[ -n "$added" ] && dnf5 -y remove $added
+
 ### doom emacs: its dependencies (nekozame-setup installs doom itself per user),
 ### and the emacs daemon always running for every user (EDITOR is its client)
 retry dnf5 -y install ripgrep fd-find git

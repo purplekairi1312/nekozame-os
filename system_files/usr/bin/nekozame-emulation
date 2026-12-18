@@ -13,7 +13,16 @@ LIBEXEC="$(cd "$(dirname "$(readlink -f "$0")")/../libexec" && pwd)"
 pink() { gum style --foreground "#ffc0e5" --bold "$*"; }
 STEPS=9 N=0
 step() { N=$((N + 1)); echo; pink "▸ $N of $STEPS · $1"; [ -z "${2:-}" ] || echo "  $2"; }  # step TITLE [WHAT IT DOES]
-ask() { gum confirm --default="${2:-true}" "$1"; }  # ask QUESTION [false]
+# nekozame Setup's Games tab answers everything first (NEKOZAME_ANSWER_*): then nothing is asked
+SETUP=""; [ -n "${NEKOZAME_ANSWER_GAMES:-}" ] && SETUP=1
+answer() { local v="NEKOZAME_ANSWER_$1"; printf '%s' "${!v:-}"; }  # answer KEY
+# the passwords only go to the one tool that uses each, not to every step
+RA_PW="${NEKOZAME_ANSWER_RA_PASSWORD:-}" DAV_PW="${NEKOZAME_ANSWER_WEBDAV_PASSWORD:-}"
+unset NEKOZAME_ANSWER_RA_PASSWORD NEKOZAME_ANSWER_WEBDAV_PASSWORD
+ask() {  # ask QUESTION [false] [KEY]: KEY's answer from the setup, when there is one
+    if [ -n "$SETUP" ] && [ -n "${3:-}" ]; then [ "$(answer "$3")" = yes ]; return; fi
+    gum confirm --default="${2:-true}" "$1"
+}
 ok() { echo "  ✓ $*"; }
 
 # the settings file: these keys set, the rest kept
@@ -78,7 +87,23 @@ gum style --border rounded --border-foreground "#ffc0e5" --padding "0 2" \
 step "Games"
 ROOT=$(current_roms)
 ROOT=${ROOT%/roms}
-if [ -n "$ROOT" ] && [ -d "$ROOT" ] && ! ask "Games are in $ROOT. Change it?" false; then
+if [ -n "$SETUP" ]; then
+    case "$(answer GAMES)" in
+        folder) ROOT=$(answer FOLDER) ;;
+        share)  # nekozame Setup connected it already, with its one password
+            ROOT=""
+            while IFS='|' read -r server share mnt; do
+                [ "${server,,}" = "$(answer SERVER | tr '[:upper:]' '[:lower:]')" ] && [ "${share,,}" = "$(answer SHARE | tr '[:upper:]' '[:lower:]')" ] && ROOT="$mnt"
+            done < <(known_shares)
+            [ -n "$ROOT" ] || { echo "  The share isn't connected: check its name and login, then run ujust nekozame-emulation"; exit 1; } ;;
+        *) ROOT="$HOME/Emulation" ;;
+    esac
+    ROOT="${ROOT/#\~/$HOME}"
+    mkdir -p "$ROOT/roms" "$ROOT/bios" "$ROOT/saves" "$ROOT/tools/downloaded_media" 2>/dev/null
+    setting "roms=[\"$ROOT/roms\"]" "bios=\"$ROOT/bios\"" "media=[\"$ROOT/tools/downloaded_media\"]" \
+        "steam={\"roms\": [\"$ROOT/roms\"], \"names\": \"file\"}"
+    ok "$ROOT"
+elif [ -n "$ROOT" ] && [ -d "$ROOT" ] && ! ask "Games are in $ROOT. Change it?" false; then
     ok "$ROOT"
 else
     # to pick from: shares already connected (the one with games first), the other computers
@@ -119,16 +144,16 @@ nekozame-emu setup
 
 step "Video"
 nekozame-emu video show
-if ask "Change these?" false; then
+if [ -z "$SETUP" ] && ask "Change these?" false; then
     nekozame-emu video
 fi
 
 step "RetroAchievements"
 if [ -s "$HOME/.config/nekozame/retroachievements.json" ]; then
     nekozame-emu achievements
-elif ask "Log in to RetroAchievements?" false; then
-    if nekozame-emu achievements login; then
-        ask "Hardcore mode? No save states, rewind or cheats" false &&
+elif ask "Log in to RetroAchievements?" false ACHIEVEMENTS; then
+    if NEKOZAME_ANSWER_RA_PASSWORD="$RA_PW" nekozame-emu achievements login ${SETUP:+"$(answer RA_USER)"}; then
+        ask "Hardcore mode? No save states, rewind or cheats" false HARDCORE &&
             nekozame-emu achievements hardcore on
     fi
 fi
@@ -136,6 +161,8 @@ fi
 step "Saves"
 if [ -s "$HOME/.config/nekozame/saves.json" ]; then
     ok "Syncing"
+elif [ -n "$SETUP" ]; then
+    [ "$(answer SAVES)" = here ] || NEKOZAME_ANSWER_WEBDAV_PASSWORD="$DAV_PW" nekozame-saves setup
 elif ask "Sync saves between devices?"; then
     nekozame-saves setup
 fi
@@ -146,7 +173,7 @@ if ! pgrep -x steam >/dev/null; then
 elif [ -s "$HOME/.local/state/nekozame/steam-games.json" ]; then
     nekozame-emu steam add  # only the new games
 else
-    if ask "Add the games to Steam?"; then
+    if ask "Add the games to Steam?" true STEAM; then
         nekozame-emu steam add
     fi
 fi
@@ -156,18 +183,20 @@ fi
 
 step "Frontend"
 if [ -s "$HOME/.local/state/nekozame/es-de.json" ] ||
-    ask "Install nekozame-emu-frontend? It browses the whole library"; then
+    ask "Install nekozame-emu-frontend? It browses the whole library" true FRONTEND; then
     nekozame-emu esde on
     ok "Installed"
 fi
 
 step "Ports"
-if ask "Install game ports and decompilations?" false; then
+if ! command -v nekozame-ports >/dev/null; then
+    echo "  Not ready yet"
+elif ask "Install game ports and decompilations?" false PORTS; then
     nekozame-ports
 fi
 
 step "Covers"
-if ask "Download missing covers? It can take a while" false; then
+if ask "Download missing covers? It can take a while" false COVERS; then
     nekozame-emu art
 fi
 

@@ -1,0 +1,9 @@
+# nekozame's small web bookmarks
+nekozame-smallweb adds these to every Gemini and Gopher app it sets up (yours are kept).
+
+=> gemini://geminiprotocol.net/ Project Gemini
+=> gemini://kennedy.gemi.dev/ Kennedy (Gemini search)
+=> gemini://geminispace.info/ geminispace.info (Gemini search)
+=> gemini://warmedal.se/~antenna/ Antenna (new posts in Geminispace)
+=> gopher://gopher.floodgap.com/ Floodgap (Gopher)
+=> gopher://gopher.floodgap.com/7/v2/vs Veronica-2 (Gopher search)

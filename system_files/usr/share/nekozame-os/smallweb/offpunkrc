@@ -1,0 +1,13 @@
+# nekozame's colours for Offpunk (nekozame-smallweb put this here; edit it freely).
+# the colour names are the terminal's, which are nekozame's in Ghostty.
+theme window_title bold purple
+theme window_subtitle faint purple
+theme title bold purple
+theme subtitle purple
+theme subsubtitle bold white
+theme link cyan
+theme oneline_link cyan
+theme new_link bold cyan
+theme image_link yellow
+theme preformatted green
+theme blockquote italic yellow

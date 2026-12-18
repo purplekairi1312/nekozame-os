@@ -18,7 +18,7 @@ RUN dnf -y install gcc meson ninja-build pkgconf-pkg-config mpv-devel wayland-de
 # The music production checklist: what Audinux has for this Fedora release (see
 # build_files/audinux-catalog.sh). Nothing from Audinux goes into the image itself.
 FROM registry.fedoraproject.org/fedora:45 AS audinux
-COPY build_files/audinux-catalog.sh build_files/audinux-formats.awk /ctx/
+COPY build_files/audinux-catalog.sh build_files/audinux-formats.awk build_files/audinux-groups.py /ctx/
 RUN /ctx/audinux-catalog.sh
 
 # Bazzite keeps Qt at its own version while Fedora moves on. The updater uses Qt's

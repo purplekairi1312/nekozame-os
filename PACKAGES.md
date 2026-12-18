@@ -52,6 +52,18 @@ On the Steam Deck image, Desktop Mode is [KDE Plasma](https://kde.org/plasma-des
 - [Tailscale](https://tailscale.com) (private network between your machines)
 - [Sunshine](https://app.lizardbyte.dev/Sunshine/) (game streaming, always on over Tailscale)
 
+## Small web, Tor and I2P
+
+- [Telescope](https://telescope-browser.org) (Gemini, Gopher and Finger in the terminal)
+- [Offpunk](https://offpunk.net) (Gemini, Gopher and the web, offline first, in the terminal)
+- [Lagrange](https://gmi.skyjake.fi/lagrange/) and [Bombadillo](https://tildegit.org/sloum/bombadillo) (optional, from nekozame Setup)
+- [Tor](https://www.torproject.org), [torsocks](https://gitlab.torproject.org/tpo/core/torsocks) and [proxychains-ng](https://github.com/rofl0r/proxychains-ng) (off until you pick Tor; Tor Browser comes with it)
+- [i2pd](https://i2pd.website) (I2P router, off until you pick I2P)
+
+## Containers
+
+- [distrobox](https://distrobox.it) with nekozame-box: ready-made boxes for hacking (BlackArch, Kali, Parrot, REMnux, forensics, hardware), radio, DaVinci Resolve (through [davincibox](https://github.com/zelikos/davincibox)), science, writing, AI, web dev, DevOps, engineering, game dev and other distributions, all optional
+
 ## Microsoft Windows
 
 - [Wine](https://www.winehq.org) (Microsoft Windows apps)
@@ -64,4 +76,5 @@ On the Steam Deck image, Desktop Mode is [KDE Plasma](https://kde.org/plasma-des
 ## System
 
 - [greenboot](https://github.com/fedora-iot/greenboot) (rolls back an update that doesn't reach the login screen)
+- firewall closed to the local network with Tailscale open, Wi-Fi and DNS privacy, kernel hardening (picked in nekozame Setup); no Fedora countme and no connectivity check
 - [signed daily builds, `:stable` weekly](MAINTENANCE.md)

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone target="%%REJECT%%">
+  <short>nekozame</short>
+  <description>nekozame os: nothing comes in from the local network or public Wi-Fi, except replies to what this computer asked for, DHCPv6 and mDNS (printers and devices on the network). Tailscale is its own trusted zone, so everything over it works. nekozame Setup opens Steam Remote Play or Sunshine to the local network only when you tick them.</description>
+  <service name="dhcpv6-client"/>
+  <service name="mdns"/>
+  <forward/>
+</zone>

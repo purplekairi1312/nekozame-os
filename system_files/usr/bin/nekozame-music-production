@@ -17,86 +17,125 @@
 # links fedora's plugin folders to where all daws look (see build.sh). fedora
 # packages get layered onto the system (rpm-ostree): they need a reboot, and
 # updates take a bit longer the more you pick.
+#
+# what you pick is kept in ~/.config/nekozame/music-production.conf, one setting a line:
+#   daws=bitwig reaper renoise ardour lmms     (any of them)
+#   renoise=/path/to/Renoise_..._Linux_x86_64.tar.gz
+#   plugins=surge-xt dexed ...                  (names from the checklist)
+#   remove_flatpaks=yes                         (the old flatpak daws and plugins)
+# nekozame Setup's Music tab writes it; run with nothing, this asks and writes it.
+#   nekozame-music-production          ask, then set up
+#   nekozame-music-production apply    set up what the file says (layering needs sudo)
+#   nekozame-music-production layer USER   as root: layer what USER's file says
+#                                      (nekozame Setup runs this with its one password)
+# Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
 set -euo pipefail
 [ -r /usr/share/nekozame-os/colors.sh ] && . /usr/share/nekozame-os/colors.sh  # gum in nekozame's colours
 D=/usr/share/nekozame-os/audinux
 CAT="$D/catalog.tsv"
-OPT="$HOME/.local/opt"
-mkdir -p "$OPT" "$HOME/.local/bin" "$HOME/.local/share/applications"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/music-production.conf"
+
+# one setting from the file. read as text, never run: root reads it too
+setting() { [ -r "$CONF" ] && sed -n "s/^$1=//p" "$CONF" | tail -1 || true; }
 
 # what's layered now (or waiting for the next boot)
-mapfile -t layered < <(rpm-ostree status --json | jq -r '.deployments[0]["requested-packages"][]?')
-is_layered() { printf '%s\n' "${layered[@]+"${layered[@]}"}" | grep -qx "$1"; }
+layered_now() { rpm-ostree status --json | jq -r '.deployments[0]["requested-packages"][]?'; }
 
-### daws
-# no commas in these: gum separates ticked items with them
-BITWIG="Bitwig Studio (proprietary · paid)"
-REAPER="Reaper (proprietary · paid · free evaluation)"
-RENOISE="Renoise (proprietary · paid · free demo)"
-ARDOUR="Ardour (free software)"
-LMMS="LMMS (free software)"
-had=()
-if [ -x "$OPT/bitwig-studio/bitwig-studio" ]; then had+=("$BITWIG"); fi
-if [ -d "$OPT/REAPER" ]; then had+=("$REAPER"); fi
-if [ -e "$HOME/.local/bin/renoise" ]; then had+=("$RENOISE"); fi
-if is_layered ardour9; then had+=("$ARDOUR"); fi
-if is_layered lmms; then had+=("$LMMS"); fi
-sel=$(IFS=,; echo "${had[*]+"${had[*]}"}")
-mapfile -t daws < <(gum choose --no-limit --header "DAWs (Tab picks, Enter confirms)" \
-    ${sel:+--selected="$sel"} "$BITWIG" "$REAPER" "$RENOISE" "$ARDOUR" "$LMMS")
-picked() { printf '%s\n' "${daws[@]+"${daws[@]}"}" | grep -qxF "$1"; }
-
-### plugins: the checklist. one line per plugin, all its formats
-EVERYTHING="★ everything (all of them, about 26 GB)"
-line() { printf '%s  [%s]  %s\n' "$1" "${2//,//}" "$3"; }  # name [clap/vst3/...] summary
-mapfile -t lines < <(while IFS=$'\t' read -r name fmt pkgs summary; do line "$name" "$fmt" "$summary"; done < "$CAT")
-pre=()
-while IFS=$'\t' read -r name fmt pkgs summary; do
-    # ticked: what you have, or the first time, a few good free ones to start with
-    first=$(grep -qE '^(Carla-mao|lsp-plugins|surge-xt|dexed|cardinal|airwindows|dragonfly-reverb|x42-plugins|guitarix)$' <<< "$name" && echo 1 || true)
-    have=""; for p in $pkgs; do if is_layered "$p"; then have=1; fi; done
-    if [ -n "$have" ] || { [ ${#layered[@]} -eq 0 ] && [ -n "$first" ]; }; then
-        pre+=("$(line "$name" "$fmt" "$summary")")
-    fi
-done < "$CAT"
-sel=$(IFS=,; echo "${pre[*]+"${pre[*]}"}")
-mapfile -t chosen < <(printf '%s\n' "$EVERYTHING" "${lines[@]}" | gum filter --no-limit --height 25 \
-    --header "Plugins and audio apps (type to search, Tab picks, Enter confirms)" \
-    --placeholder "synth, reverb, guitar, drum, clap..." ${sel:+--selected="$sel"})
-
-want=(yabridge)  # microsoft windows plugins, with wine from the image
-if picked "$ARDOUR"; then want+=(ardour9); fi
-if picked "$LMMS"; then want+=(lmms); fi
-if printf '%s\n' "${chosen[@]+"${chosen[@]}"}" | grep -qxF "$EVERYTHING"; then
-    names=$(cut -f1 "$CAT")
-else
-    names=$(printf '%s\n' "${chosen[@]+"${chosen[@]}"}" | awk '{print $1}')
-fi
-mapfile -t -O "${#want[@]}" want < <(awk -F'\t' 'NR == FNR { n[$1]; next } $1 in n { print $3 }' \
-    <(echo "$names") "$CAT" | tr ' ' '\n')
-if ! grep -qx Carla-mao <<< "$names"; then  # always a plugin host
-    mapfile -t -O "${#want[@]}" want < <(awk -F'\t' '$1 == "Carla-mao" { print $3 }' "$CAT" | tr ' ' '\n')
-fi
-
-### layer the difference: add what's new, remove what was unticked (only things
-### this manages: audinux's, ardour, lmms)
-managed() { cut -f3 "$CAT" | tr ' ' '\n'; printf '%s\n' ardour9 lmms yabridge; }
-add=(); remove=()
-for p in "${want[@]}"; do
-    if ! is_layered "$p"; then add+=("$p"); fi
-done
-while read -r p; do
-    if is_layered "$p" && ! printf '%s\n' "${want[@]}" | grep -qx "$p"; then remove+=("--uninstall=$p"); fi
-done < <(managed | sort -u)
-if [ ${#add[@]} -gt 0 ] || [ ${#remove[@]} -gt 0 ]; then
-    [ -e /etc/yum.repos.d/nekozame-audinux.repo ] || sudo install -m0644 "$D/audinux.repo" /etc/yum.repos.d/nekozame-audinux.repo
+### layer: as root, the packages USER's file asks for, and nothing else
+layer() {
+    local user="$1" home
+    [ "$(id -u)" = 0 ] || { echo "layer runs as root" >&2; exit 2; }
+    home=$(getent passwd "$user" | cut -d: -f6)
+    [ -n "$home" ] || { echo "no user $user" >&2; exit 2; }
+    CONF="$home/.config/nekozame/music-production.conf"
+    [ -f "$CONF" ] && [ ! -L "$CONF" ] || { echo "nothing picked yet"; return 0; }
+    local daws plugins want=(yabridge) p n add=() remove=() layered
+    daws=" $(setting daws) "
+    plugins=$(setting plugins)
+    [[ "$daws" == *" ardour "* ]] && want+=(ardour9)
+    [[ "$daws" == *" lmms "* ]] && want+=(lmms)
+    # only names from the checklist: anything else in the file is left out
+    for n in Carla-mao $plugins; do
+        while read -r p; do [ -n "$p" ] && want+=("$p"); done < <(awk -F'\t' -v n="$n" '$1 == n { gsub(/ /, "\n", $3); print $3 }' "$CAT")
+    done
+    mapfile -t layered < <(layered_now)
+    is_layered() { printf '%s\n' "${layered[@]+"${layered[@]}"}" | grep -qx "$1"; }
+    for p in $(printf '%s\n' "${want[@]}" | sort -u); do is_layered "$p" || add+=("$p"); done
+    # unticked: only what this manages (audinux's, ardour, lmms, yabridge)
+    while read -r p; do
+        if is_layered "$p" && ! printf '%s\n' "${want[@]}" | grep -qx "$p"; then remove+=("--uninstall=$p"); fi
+    done < <({ cut -f3 "$CAT" | tr ' ' '\n'; printf '%s\n' ardour9 lmms; } | sort -u)
+    if [ ${#add[@]} -eq 0 ] && [ ${#remove[@]} -eq 0 ]; then echo "Nothing to add or remove"; return 0; fi
+    [ -e /etc/yum.repos.d/nekozame-audinux.repo ] || install -m0644 "$D/audinux.repo" /etc/yum.repos.d/nekozame-audinux.repo
     echo "Adding ${#add[@]} packages, removing ${#remove[@]}. It can take a while."
-    sudo rpm-ostree install --idempotent --allow-inactive "${add[@]}" "${remove[@]}"
-    need_reboot=1
-fi
+    rpm-ostree install --idempotent --allow-inactive "${add[@]+"${add[@]}"}" "${remove[@]+"${remove[@]}"}"
+    echo "Restart to use them."
+}
 
-### the native daws
-if picked "$BITWIG"; then
+### ask: the terminal version of the Music tab, into the file
+ask() {
+    mkdir -p "$(dirname "$CONF")"
+    local layered had=() sel daws chosen names EVERYTHING line lines pre first have
+    mapfile -t layered < <(layered_now)
+    is_layered() { printf '%s\n' "${layered[@]+"${layered[@]}"}" | grep -qx "$1"; }
+    # no commas in these: gum separates ticked items with them
+    local BITWIG="Bitwig Studio (proprietary · paid)" REAPER="Reaper (proprietary · paid · free evaluation)"
+    local RENOISE="Renoise (proprietary · paid · free demo)" ARDOUR="Ardour (free software)" LMMS="LMMS (free software)"
+    [ -x "$HOME/.local/opt/bitwig-studio/bitwig-studio" ] && had+=("$BITWIG")
+    [ -d "$HOME/.local/opt/REAPER" ] && had+=("$REAPER")
+    [ -e "$HOME/.local/bin/renoise" ] && had+=("$RENOISE")
+    is_layered ardour9 && had+=("$ARDOUR")
+    is_layered lmms && had+=("$LMMS")
+    sel=$(IFS=,; echo "${had[*]+"${had[*]}"}")
+    mapfile -t daws < <(gum choose --no-limit --header "DAWs (Tab picks, Enter confirms)" \
+        ${sel:+--selected="$sel"} "$BITWIG" "$REAPER" "$RENOISE" "$ARDOUR" "$LMMS")
+    local ids=""
+    for d in "${daws[@]+"${daws[@]}"}"; do
+        case "$d" in Bitwig*) ids+=" bitwig" ;; Reaper*) ids+=" reaper" ;; Renoise*) ids+=" renoise" ;;
+            Ardour*) ids+=" ardour" ;; LMMS*) ids+=" lmms" ;; esac
+    done
+    local renoise_tar=""
+    if [[ "$ids" == *renoise* ]] && [ ! -e "$HOME/.local/bin/renoise" ]; then
+        echo "Renoise: download its Linux tarball from renoise.com"
+        renoise_tar=$(gum input --placeholder "path to Renoise_*_Linux_x86_64.tar.gz (empty: skip)")
+    fi
+
+    EVERYTHING="★ everything (all of them, about 26 GB)"
+    line() { printf '%s  [%s]  %s\n' "$1" "${2//,//}" "$3"; }  # name [clap/vst3/...] summary
+    mapfile -t lines < <(while IFS=$'\t' read -r name fmt pkgs summary _; do line "$name" "$fmt" "$summary"; done < "$CAT")
+    pre=()
+    while IFS=$'\t' read -r name fmt pkgs summary _; do
+        # ticked: what you have, or the first time, a few good free ones to start with
+        first=$(grep -qE '^(Carla-mao|lsp-plugins|surge-xt|dexed|cardinal|airwindows|dragonfly-reverb|x42-plugins|guitarix)$' <<< "$name" && echo 1 || true)
+        have=""; for p in $pkgs; do if is_layered "$p"; then have=1; fi; done
+        if [ -n "$have" ] || { [ ${#layered[@]} -eq 0 ] && [ -n "$first" ]; }; then
+            pre+=("$(line "$name" "$fmt" "$summary")")
+        fi
+    done < "$CAT"
+    sel=$(IFS=,; echo "${pre[*]+"${pre[*]}"}")
+    mapfile -t chosen < <(printf '%s\n' "$EVERYTHING" "${lines[@]}" | gum filter --no-limit --height 25 \
+        --header "Plugins and audio apps (type to search, Tab picks, Enter confirms)" \
+        --placeholder "synth, reverb, guitar, drum, clap..." ${sel:+--selected="$sel"})
+    if printf '%s\n' "${chosen[@]+"${chosen[@]}"}" | grep -qxF "$EVERYTHING"; then
+        names=$(cut -f1 "$CAT" | tr '\n' ' ')
+    else
+        names=$(printf '%s\n' "${chosen[@]+"${chosen[@]}"}" | awk '{print $1}' | tr '\n' ' ')
+    fi
+
+    local old remove=no
+    old=$(flatpak list --app --columns=application 2>/dev/null \
+        | grep -x -E 'com.bitwig.BitwigStudio|fm.reaper.Reaper|org.ardour.Ardour|io.lmms.LMMS|studio.kx.carla' || true)
+    if [ -n "$old" ] && gum confirm "Remove the Flatpak versions ($(echo $old))? The native ones replace them"; then remove=yes; fi
+    { echo "daws=${ids# }"; [ -n "$renoise_tar" ] && echo "renoise=$renoise_tar"; echo "plugins=${names% }"; echo "remove_flatpaks=$remove"; } > "$CONF"
+}
+
+### apply: as you, everything but the layering
+wants_daw() { [[ " $(setting daws) " == *" $1 "* ]]; }
+apply() {
+    OPT="$HOME/.local/opt"
+    mkdir -p "$OPT" "$HOME/.local/bin" "$HOME/.local/share/applications"
+
+if wants_daw bitwig; then
     # the linux installer is a self-contained .deb: unpack its /opt/bitwig-studio
     ver=$(curl -fsSL -A Mozilla/5.0 https://www.bitwig.com/download/ \
         | grep -o -E 'Bitwig%20Studio/[0-9.]+/installer_linux' | head -1 | cut -d/ -f2)
@@ -126,7 +165,7 @@ PY
     echo "Bitwig Studio $ver"
 fi
 
-if picked "$REAPER"; then
+if wants_daw reaper; then
     url=$(curl -fsSL -A Mozilla/5.0 https://www.reaper.fm/download.php \
         | grep -o -E 'files/[0-9.x]+/reaper[0-9a-z_]*_linux_x86_64\.tar\.xz' | head -1)
     [ -n "$url" ] || { echo "Couldn't find Reaper's latest version" >&2; exit 1; }
@@ -142,27 +181,29 @@ if picked "$REAPER"; then
     echo "Reaper (${url##*/})"
 fi
 
-if picked "$RENOISE" && [ ! -e "$HOME/.local/bin/renoise" ]; then
-    echo "Renoise: download its Linux tarball from renoise.com"
-    tar_=$(gum input --placeholder "path to Renoise_*_Linux_x86_64.tar.gz (empty: skip)")
-    if [ -n "$tar_" ]; then
-        [ -f "$tar_" ] || { echo "No such file: $tar_" >&2; exit 1; }
-        top=$(tar -tzf "$tar_" | head -1 | cut -d/ -f1)
-        rm -rf "${OPT:?}/$top"; tar -xzf "$tar_" -C "$OPT"
-        bin=$(find "$OPT/$top" -maxdepth 1 -type f -name 'renoise*' -perm -u+x | head -1)
-        ln -sf "$bin" "$HOME/.local/bin/renoise"
-        icon=$(find "$OPT/$top" -name 'renoise.png' | head -1)
-        printf '[Desktop Entry]\nType=Application\nName=Renoise\nExec=%s %%f\nIcon=%s\nCategories=AudioVideo;Audio;\n' \
-            "$HOME/.local/bin/renoise" "${icon:-audio-x-generic}" > "$HOME/.local/share/applications/renoise.desktop"
-        echo "Renoise: $bin"
+    if wants_daw renoise && [ ! -e "$HOME/.local/bin/renoise" ]; then
+        local tar_ top bin icon
+        tar_=$(setting renoise)
+        if [ -z "$tar_" ]; then
+            echo "Renoise: download its Linux tarball from renoise.com, then run ujust nekozame-music-production"
+        else
+            [ -f "$tar_" ] || { echo "No such file: $tar_" >&2; exit 1; }
+            top=$(tar -tzf "$tar_" | head -1 | cut -d/ -f1)
+            rm -rf "${OPT:?}/$top"; tar -xzf "$tar_" -C "$OPT"
+            bin=$(find "$OPT/$top" -maxdepth 1 -type f -name 'renoise*' -perm -u+x | head -1)
+            ln -sf "$bin" "$HOME/.local/bin/renoise"
+            icon=$(find "$OPT/$top" -name 'renoise.png' | head -1)
+            printf '[Desktop Entry]\nType=Application\nName=Renoise\nExec=%s %%f\nIcon=%s\nCategories=AudioVideo;Audio;\n' \
+                "$HOME/.local/bin/renoise" "${icon:-audio-x-generic}" > "$HOME/.local/share/applications/renoise.desktop"
+            echo "Renoise: $bin"
+        fi
     fi
-fi
 
 ### the old flatpak setup: flatpak daws only see flatpak plugins, so they're replaced
 ### by the native ones. settings stay (bitwig keeps them in ~/.BitwigStudio)
 old=$(flatpak list --app --columns=application 2>/dev/null \
     | grep -x -E 'com.bitwig.BitwigStudio|fm.reaper.Reaper|org.ardour.Ardour|io.lmms.LMMS|studio.kx.carla' || true)
-if [ -n "$old" ] && gum confirm "Remove the Flatpak versions ($(echo $old))? The native ones replace them"; then
+if [ -n "$old" ] && [ "$(setting remove_flatpaks)" = yes ]; then
     if echo "$old" | grep -q org.ardour.Ardour; then  # keep ardour's settings
         for c in "$HOME"/.var/app/org.ardour.Ardour/config/ardour*; do
             if [ -e "$c" ] && [ ! -e "$HOME/.config/${c##*/}" ]; then cp -a "$c" "$HOME/.config/"; fi
@@ -187,7 +228,21 @@ elif [ ! -e "$HOME/.config/yabridgectl/config.toml" ]; then
         | sed 's/, ]/]/' > "$HOME/.config/yabridgectl/config.toml"
 fi
 
-echo
-echo "Done"
-if [ -n "${need_reboot:-}" ]; then echo "Restart to use the new packages."; fi
-echo "Microsoft Windows plugins: install them with Wine, then run yabridgectl sync"
+
+    echo
+    echo "Done"
+    if rpm-ostree status --json | jq -e '.deployments[0].booted | not' >/dev/null 2>&1; then
+        echo "Restart to use the new packages."
+    fi
+    echo "Microsoft Windows plugins: install them with Wine, then run yabridgectl sync"
+}
+
+case "${1:-}" in
+    layer) layer "${2:?layer USER}" ;;
+    apply) apply ;;
+    "")
+        ask
+        sudo "$(readlink -f "$0")" layer "$USER"
+        apply ;;
+    *) echo "nekozame-music-production [apply | layer USER]" >&2; exit 2 ;;
+esac

@@ -1,98 +1,400 @@
-# nekozame Setup's apps and extras. Edit this file to change what the setup offers:
-# the window and the terminal version both read it.
+# nekozame Setup's catalog: what the setup offers, in tabs (Applications, Music,
+# Games, Containers, Tweaks), each with categories named and sorted the way CachyOS does.
+# nekozame only offers what it sets up itself, and every app is its own tick: whatever
+# you tick gets the same nekozame setup. The window and the terminal version both read this file.
 #
-# apps: one entry per category, a few picks each. Flathub apps by their Flathub id.
-#   pick: true    ticked from the start (nekozame's own picks)
-#   script: CMD   not a Flathub app: CMD installs it for your user (and `check` says
-#                 whether it's there already)
-#   after: CMD    runs once it's installed
+# a category:
+#   name          a short plural noun, Title Case (CachyOS's way)
+#   about         one line: what nekozame sets up in it, whatever you pick
+#   default: X    the ticked ones can be your default X (browser, editor): a menu under them
+#                 lists what's ticked; the item's make_default command makes it so
+#   choice: true  a setting, not things to install: a menu of its items (fonts, screens)
 #   variants      only on these images (amd, nvidia, deck); all when left out
-# extras: things that aren't apps. Each is a switch, off unless turned on.
-#   variants      only on these images (amd, nvidia, deck); all when left out
-#   runs: root    needs the admin password (asked once for everything)
-#   runs: user    runs as you
-#   runs: later   opens in its own window after the rest, because it asks more
+#   niri: true    only on the niri desktop
+# an item:
+#   id, name      name as shown
+#   summary       a short line (the tooltip, and the terminal version's list)
+#   pick: true    picked from the start (nekozame's defaults)
+#   always: true  always on: shown ticked, can't be unticked (Tailscale)
+#   how it's done, one of:
+#     flatpak: ID     from Flathub, for the whole system
+#     command: CMD    runs as you
+#     root: JOB       one of nekozame-setup-root's jobs (one password for all of them)
+#     later: CMD      asks more: opens in its own terminal when the rest is done
+#   after: CMD    runs once it's in (nekozame's settings for it)
+#   make_default: CMD   makes it the default (default: categories)
+#   is_default: CMD     exits 0 when it's the default now
+#   check: CMD    exits 0 when it's already there (flatpaks are found by their id)
+#   show_if: CMD  only offered when this exits 0
+#   options       questions asked under it when it's ticked (see Option in core.py);
+#                 the answers reach its command as environment variables
+#   daw: NAME     a DAW in the Music tab; set: GROUP a plugin set (plugins: for the starter)
+# a category with kind: plugins is the music checklist, searchable
+#   variants      as above
 
-apps:
-  - category: Browsers
-    items:
-      - {id: app.zen_browser.zen, name: Zen, summary: "Firefox-based, with ad blocking", pick: true}
-      - {id: org.mozilla.firefox, name: Firefox, summary: "The web browser from Mozilla"}
-      - {id: io.gitlab.librewolf-community, name: LibreWolf, summary: "Firefox focused on privacy"}
-      - {id: helium, name: Helium, summary: "Chromium-based, light and private", script: nekozame-helium, check: "test -x $HOME/.local/bin/helium"}
-      - {id: io.github.ungoogled_software.ungoogled_chromium, name: Ungoogled Chromium, summary: "Chromium without Google"}
-      - {id: org.torproject.torbrowser-launcher, name: Tor Browser, summary: "Browse through the Tor network"}
-  - category: Music
-    items:
-      - {id: com.github.taiko2k.tauonmb, name: Tauon, summary: "Music player for big libraries", pick: true,
-         after: "xdg-mime default com.github.taiko2k.tauonmb.desktop audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/opus audio/mp4 audio/x-m4a audio/aac audio/wav audio/x-wav audio/x-ape audio/x-wavpack"}
-      - {id: org.strawberrymusicplayer.strawberry, name: Strawberry, summary: "Music player and collection manager"}
-      - {id: io.bassi.Amberol, name: Amberol, summary: "Plays music, and nothing else"}
-      - {id: org.fooyin.fooyin, name: Fooyin, summary: "A music player you can rearrange"}
-  - category: Chat
-    items:
-      - {id: com.discordapp.Discord, name: Discord, summary: "Voice and text chat"}
-      - {id: org.signal.Signal, name: Signal, summary: "Private messages"}
-      - {id: im.riot.Riot, name: Element, summary: "Chat on Matrix"}
-      - {id: org.telegram.desktop, name: Telegram, summary: "Messages in the cloud"}
-  - category: Games
-    items:
-      - {id: com.heroicgameslauncher.hgl, name: Heroic, summary: "Epic, GOG and Amazon games"}
-      - {id: net.lutris.Lutris, name: Lutris, summary: "Games from everywhere in one place"}
-      - {id: com.usebottles.bottles, name: Bottles, summary: "Microsoft Windows programs"}
-      - {id: com.vysp3r.ProtonPlus, name: ProtonPlus, summary: "Proton and Wine versions"}
-      - {id: com.moonlight_stream.Moonlight, name: Moonlight, summary: "Play games from another PC",
-         after: "! command -v steamos-add-to-steam >/dev/null || steamos-add-to-steam /var/lib/flatpak/exports/share/applications/com.moonlight_stream.Moonlight.desktop"}
-  - category: Office
-    items:
-      - {id: org.libreoffice.LibreOffice, name: LibreOffice, summary: "Documents, sheets and slides"}
-      - {id: org.onlyoffice.desktopeditors, name: ONLYOFFICE, summary: "Office files, Microsoft style"}
-      - {id: net.cozic.joplin_desktop, name: Joplin, summary: "Notes and to-dos"}
-      - {id: org.mozilla.Thunderbird, name: Thunderbird, summary: "Mail and calendar"}
-  - category: Graphics
-    items:
-      - {id: org.kde.krita, name: Krita, summary: "Digital painting"}
-      - {id: org.gimp.GIMP, name: GIMP, summary: "Photo editing"}
-      - {id: org.inkscape.Inkscape, name: Inkscape, summary: "Vector drawing"}
-      - {id: org.blender.Blender, name: Blender, summary: "3D modelling and animation"}
-  - category: Video
-    items:
-      - {id: org.videolan.VLC, name: VLC, summary: "Plays almost any video"}
-      - {id: org.kde.kdenlive, name: Kdenlive, summary: "Video editing"}
-      - {id: com.obsproject.Studio, name: OBS Studio, summary: "Record and stream your screen"}
-      - {id: fr.handbrake.ghb, name: HandBrake, summary: "Convert videos"}
+tabs:
+  - name: Applications
+    categories:
+      - name: Audio
+        about: "Tauon in nekozame's colours as your music player. Music production has its own tab."
+        items:
+          - id: tauon
+            name: Tauon
+            summary: "Music player, in nekozame's colours, opens your music files"
+            flatpak: com.github.taiko2k.tauonmb
+            pick: true
+            after: "xdg-mime default com.github.taiko2k.tauonmb.desktop audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/opus audio/mp4 audio/x-m4a audio/aac audio/wav audio/x-wav audio/x-ape audio/x-wavpack; nekozame-apps-theme tauon"
 
-extras:
-  - id: sunshine
-    name: Stream games
-    summary: "Play this PC on a phone, TV or laptop"
-    variants: [amd, nvidia]
-    runs: user
-    command: "NEKOZAME_SETUP=1 nekozame-sunshine"
-    check: "systemctl --user is-enabled -q sunshine.service || systemctl --user is-enabled -q app-dev.lizardbyte.app.Sunshine.service"
-  - id: emulation
-    name: Emulation
-    summary: "Old consoles, with your saves synced"
-    runs: later
-    command: "nekozame-emulation"
-    check: "test -s $HOME/.config/nekozame/emulation.json"
-  - id: decky
-    name: Decky
-    summary: "Plugins for Steam"
-    variants: [amd, nvidia]
-    runs: root
-    command: "/usr/libexec/nekozame-decky"
-    check: "test -f /etc/systemd/system/plugin_loader.service"
-  - id: music
-    name: Music production
-    summary: "DAWs, plugins and low-latency audio"
-    runs: later
-    command: "nekozame-music-production"
-    check: "command -v yabridgectl >/dev/null || test -x $HOME/.local/bin/yabridgectl"
-  - id: autologin
-    name: Log in automatically
-    summary: "No password at start-up"
-    variants: [amd, nvidia]
-    runs: root
-    command: "autologin"
-    check: "nekozame-autologin status >/dev/null"
+      - name: Browsers
+        default: browser
+        about: "Each one: Dark Reader in nekozame's colours, an ad and tracker blocker, Privacy Badger, Consent-O-Matic, HTTPS only, DuckDuckGo, no telemetry."
+        items:
+          - id: zen
+            name: Zen
+            summary: "Firefox-based, with nekozame's see-through toolbars"
+            flatpak: app.zen_browser.zen
+            pick: true
+            after: "nekozame-apps-theme zen"
+            make_default: "xdg-settings set default-web-browser app.zen_browser.zen.desktop"
+            is_default: "[ \"$(xdg-settings get default-web-browser)\" = app.zen_browser.zen.desktop ]"
+          - id: helium
+            name: Helium
+            summary: "Chromium-based, with its own uBlock Origin"
+            command: "nekozame-helium"
+            check: "test -x $HOME/.local/bin/helium"
+            after: "nekozame-apps-theme helium"
+            make_default: "xdg-settings set default-web-browser helium.desktop"
+            is_default: "[ \"$(xdg-settings get default-web-browser)\" = helium.desktop ]"
+
+      - name: Communication
+        about: "The official Discord app with Vencord and nekozame's theme, kept on after Discord updates."
+        items:
+          - id: discord
+            name: Discord
+            summary: "With Vencord and nekozame's theme"
+            flatpak: com.discordapp.Discord
+            after: "nekozame-apps-theme discord"
+
+      - name: Development
+        default: editor
+        about: "Doom Emacs comes in nekozame's colours. The default one is your $EDITOR; change it any time: ujust nekozame-editor."
+        items:
+          - {id: editor-doom, name: Doom Emacs, summary: "Emacs, ready to use, in nekozame's colours", pick: true,
+             command: "nekozame-doom", check: "test -x $HOME/.config/emacs/bin/doom",
+             make_default: "rm -f ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor; systemctl --user unmask emacs.service; systemctl --user start emacs.service; true", is_default: "grep -qs emacs ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor || ! test -s ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
+          - {id: editor-neovim, name: Neovim, summary: "From Homebrew",
+             command: "/home/linuxbrew/.linuxbrew/bin/brew install neovim", check: "command -v nvim >/dev/null",
+             make_default: "nekozame-editor neovim", is_default: "grep -qxs nvim ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
+          - {id: editor-helix, name: Helix, summary: "From Homebrew",
+             command: "/home/linuxbrew/.linuxbrew/bin/brew install helix", check: "command -v hx >/dev/null",
+             make_default: "nekozame-editor helix", is_default: "grep -qxs hx ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
+          - {id: editor-micro, name: Micro, summary: "From Homebrew",
+             command: "/home/linuxbrew/.linuxbrew/bin/brew install micro", check: "command -v micro >/dev/null",
+             make_default: "nekozame-editor micro", is_default: "grep -qxs micro ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
+          - {id: editor-nano, name: Nano, summary: "Always here", always: true,
+             make_default: "nekozame-editor nano", is_default: "grep -qxs nano ${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/editor"}
+
+      - name: Security
+        about: "Tailscale is always on. Tor and I2P run as services, for the browser and the terminal (torsocks, proxychains)."
+        items:
+          - id: tailscale
+            name: Tailscale
+            summary: "Your own private network between your devices"
+            always: true
+          - id: bitwarden
+            name: Bitwarden
+            summary: "Password manager"
+            flatpak: com.bitwarden.desktop
+          - id: tor
+            name: Tor
+            summary: "The Tor service for your apps and terminal, and Tor Browser for .onion sites"
+            root: tor
+            after: "flatpak install --system --noninteractive -y flathub org.torproject.torbrowser-launcher"
+            check: "systemctl is-enabled -q tor.service && flatpak info org.torproject.torbrowser-launcher >/dev/null 2>&1"
+          - id: i2p
+            name: I2P
+            summary: "The i2pd router, and an I2P window of your browser for .i2p sites"
+            root: i2p
+            after: "nekozame-i2p-browser --install"
+            check: "systemctl is-enabled -q i2pd.service"
+
+      - name: Small Web
+        about: "Gemini, Gopher and Finger, in nekozame's colours, all with the same bookmarks."
+        items:
+          - id: lagrange
+            name: Lagrange
+            summary: "Window app: Gemini, Gopher, Finger, Spartan, Nex"
+            flatpak: fi.skyjake.Lagrange
+            after: "nekozame-smallweb lagrange"
+          - id: telescope
+            name: Telescope
+            summary: "Terminal: Gemini, Gopher, Finger"
+            command: "nekozame-smallweb install telescope"
+            check: "command -v telescope >/dev/null"
+            after: "nekozame-smallweb telescope"
+          - id: bombadillo
+            name: Bombadillo
+            summary: "Terminal: Gemini, Gopher, Finger"
+            command: "nekozame-smallweb install bombadillo"
+            check: "command -v bombadillo >/dev/null"
+            after: "nekozame-smallweb bombadillo"
+          - id: offpunk
+            name: Offpunk
+            summary: "Terminal: Gemini, Gopher and the web, offline first"
+            command: "nekozame-smallweb install offpunk"
+            check: "command -v offpunk >/dev/null"
+            after: "nekozame-smallweb offpunk"
+
+  - name: Music
+    about: "Low-latency audio is already on. Everything here is native, not Flatpak, so every DAW sees every plugin, in every format it has (CLAP, VST3, LV2, VST2, LADSPA). New plugins need a restart."
+    categories:
+      - name: DAWs
+        about: "Bitwig, Reaper and Renoise come from their own sites into ~/.local/opt; Bitwig gets nekozame's theme. Ardour and LMMS come from Fedora."
+        items:
+          - id: daw-bitwig
+            name: Bitwig Studio
+            summary: "Proprietary, paid. The latest version from bitwig.com, with nekozame's theme"
+            daw: bitwig
+            check: "test -x $HOME/.local/opt/bitwig-studio/bitwig-studio"
+          - id: daw-reaper
+            name: Reaper
+            summary: "Proprietary, paid, free evaluation. The latest version from reaper.fm"
+            daw: reaper
+            check: "test -d $HOME/.local/opt/REAPER"
+          - id: daw-renoise
+            name: Renoise
+            summary: "Proprietary, paid, free demo. From the Linux tarball you download from renoise.com"
+            daw: renoise
+            check: "test -e $HOME/.local/bin/renoise"
+            options:
+              - {id: renoise, name: "Renoise's tarball", kind: file, summary: "Renoise_*_Linux_x86_64.tar.gz from renoise.com; empty: set it up later"}
+          - id: daw-ardour
+            name: Ardour
+            summary: "Free software, from Fedora"
+            daw: ardour
+            check: "rpm -q ardour9 >/dev/null"
+          - id: daw-lmms
+            name: LMMS
+            summary: "Free software, from Fedora"
+            daw: lmms
+            check: "rpm -q lmms >/dev/null"
+
+      - name: Plugin Sets
+        about: "A set ticks its plugins in the list below; untick any of them there. Carla (plugin host) and yabridge (Microsoft Windows plugins, through Wine) always come with them."
+        items:
+          - id: set-starter
+            name: Starter
+            summary: "A few good free ones to start with: Carla, LSP, Surge XT, Dexed, Cardinal, Airwindows, Dragonfly Reverb, Guitarix"
+            set: starter
+            plugins: [Carla-mao, lsp-plugins, surge-xt, dexed, cardinal, airwindows, dragonfly-reverb, x42-plugins, guitarix]
+          - {id: set-synths, name: Synths, summary: "Every synth and instrument in the list", set: Synths}
+          - {id: set-drums, name: "Drums & Samplers", summary: "Every drum machine and sampler in the list", set: "Drums & Samplers"}
+          - {id: set-guitar, name: "Guitar & Bass", summary: "Every amp, cab, pedal and tuner in the list", set: "Guitar & Bass"}
+          - {id: set-effects, name: Effects, summary: "Every reverb, delay, modulation and creative effect in the list", set: Effects}
+          - {id: set-mixing, name: "Mixing & Mastering", summary: "Every EQ, compressor, limiter and meter in the list", set: "Mixing & Mastering"}
+          - {id: set-tools, name: "Tools & Apps", summary: "Every sequencer, tracker, MIDI tool and audio app in the list", set: "Tools & Apps"}
+          - {id: set-all, name: Everything, summary: "All of them, about 26 GB", set: all}
+
+      - name: Plugins
+        about: "Everything in Audinux, a Fedora repository of audio software. Search by name or what it does."
+        kind: plugins
+
+      - name: Old Versions
+        about: "Flatpak DAWs only see Flatpak plugins, so the native ones replace them. Their settings are kept."
+        items:
+          - id: music-remove-flatpaks
+            name: Remove the Flatpak DAWs and plugins
+            summary: "Bitwig, Reaper, Ardour, LMMS or Carla from Flathub, and the Flatpak plugins"
+            show_if: "flatpak list --app --columns=application 2>/dev/null | grep -qxE 'com.bitwig.BitwigStudio|fm.reaper.Reaper|org.ardour.Ardour|io.lmms.LMMS|studio.kx.carla'"
+
+  - name: Games
+    about: "Steam and Game Mode come with Bazzite. Here: the other launchers, streaming and emulation, set up nekozame's way."
+    categories:
+      - name: Launchers
+        about: "Heroic in nekozame's colours."
+        items:
+          - id: heroic
+            name: Heroic
+            summary: "Epic, GOG and Amazon games, in nekozame's colours"
+            flatpak: com.heroicgameslauncher.hgl
+            after: "nekozame-apps-theme heroic"
+          - id: protonplus
+            name: ProtonPlus
+            summary: "Proton-GE and other Proton versions for Steam"
+            flatpak: com.vysp3r.ProtonPlus
+
+      - name: Streaming
+        about: "Moonlight added to Steam. Sunshine always on from boot and reachable over Tailscale; on the local network too if you open it in Tweaks, Firewall. To always have a desktop to stream, tick Automatic Login in Tweaks."
+        items:
+          - id: moonlight
+            name: Moonlight
+            summary: "Play games from another PC, from Steam's library too"
+            flatpak: com.moonlight_stream.Moonlight
+            after: "! command -v steamos-add-to-steam >/dev/null || steamos-add-to-steam /var/lib/flatpak/exports/share/applications/com.moonlight_stream.Moonlight.desktop"
+          - id: sunshine
+            name: Sunshine
+            summary: "Stream this PC's games to Moonlight"
+            variants: [amd, nvidia]
+            command: "NEKOZAME_SETUP=1 nekozame-sunshine"
+            check: "systemctl --user is-enabled -q sunshine.service || systemctl --user is-enabled -q app-dev.lizardbyte.app.Sunshine.service"
+
+      - name: Emulation
+        about: "nekozame's own emulation: every emulator set up for your controller and screen, one library for all of them, saves synced between your devices, the games in Steam and in nekozame's frontend. The guide: docs/emulation.md. Video settings start at what suits this computer; change them any time with ujust nekozame-emulation."
+        items:
+          - id: emulation
+            name: Emulation
+            summary: "Emulators and your game library, with synced saves"
+            command: "nekozame-emulation"
+            check: "test -s $HOME/.config/nekozame/emulation.json"
+            root_answers: {job: share, when: "games=share", keys: [server, share, share_user, share_password]}
+            options:
+              - id: games
+                name: Where are the games?
+                kind: menu
+                values:
+                  - {id: here, name: "On this computer (~/Emulation)"}
+                  - {id: folder, name: "In another folder"}
+                  - {id: share, name: "On another computer or NAS (a network share)"}
+              - {id: folder, name: Folder, kind: folder, when: "games=folder", summary: "The folder with roms and bios in it"}
+              - {id: server, name: Computer, kind: text, when: "games=share", summary: "Its name or address, like nas or 192.168.1.20"}
+              - {id: share, name: Shared folder, kind: text, when: "games=share", default: Emulation}
+              - {id: share_user, name: User, kind: text, when: "games=share", default: "$USER"}
+              - {id: share_password, name: Password, kind: password, when: "games=share", root_only: true,
+                 summary: "Kept in a file only root can read, so the share comes back after every restart"}
+              - {id: saves, name: Sync saves, kind: menu, values: [{id: here, name: "Only on this computer"}, {id: folder, name: "To a folder (a mounted share)"}, {id: webdav, name: "To a WebDAV server"}]}
+              - {id: saves_folder, name: Saves folder, kind: folder, when: "saves=folder"}
+              - {id: webdav_url, name: WebDAV address, kind: text, when: "saves=webdav", summary: "https://…"}
+              - {id: webdav_user, name: WebDAV user, kind: text, when: "saves=webdav"}
+              - {id: webdav_password, name: WebDAV password, kind: password, when: "saves=webdav"}
+              - {id: achievements, name: RetroAchievements, kind: yesno, summary: "Log in to retroachievements.org"}
+              - {id: ra_user, name: RetroAchievements user, kind: text, when: "achievements=yes"}
+              - {id: ra_password, name: RetroAchievements password, kind: password, when: "achievements=yes", summary: "Only used to log in, not kept"}
+              - {id: hardcore, name: Hardcore mode, kind: yesno, when: "achievements=yes", summary: "No save states, rewind or cheats"}
+              - {id: steam, name: Add the games to Steam, kind: yesno, default: "yes", summary: "With Steam open; otherwise run ujust nekozame-emulation later"}
+              - {id: frontend, name: nekozame-emu-frontend, kind: yesno, default: "yes", summary: "Browses the whole library"}
+              - {id: covers, name: Download missing covers, kind: yesno, summary: "It can take a while"}
+
+  - name: Containers
+    about: "Each box is a distrobox: another distribution next to nekozame, sharing your home folder, prompt and colours. Each one is set up in its own terminal window after the rest, and asks for your password there when it needs it."
+    categories:
+      - name: Development
+        items:
+          - {id: box-fedora-dev, name: Fedora Dev, summary: "C, C++, Rust, Go, Python, Node and their build tools", later: "nekozame-box fedora-dev"}
+          - {id: box-webdev, name: Web Dev, summary: "Node, PHP, PostgreSQL, MariaDB, Redis", later: "nekozame-box webdev"}
+          - {id: box-devops, name: DevOps, summary: "kubectl, Helm, OpenTofu, Ansible, cloud tools", later: "nekozame-box devops"}
+          - {id: box-gamedev, name: Game Dev, summary: "Godot export templates, SDL, raylib, LÖVE, Aseprite", later: "nekozame-box gamedev",
+             options: [{id: aseprite, name: "Build Aseprite from the AUR", kind: yesno, summary: "It compiles for 10 to 30 minutes"}]}
+          - {id: box-android, name: Android Dev, summary: "adb, fastboot, the Android SDK and Gradle", later: "nekozame-box android",
+             options: [{id: host, name: "Devices work without root", kind: yesno, default: "yes", summary: "Adds you to the device groups and copies the box's device rules to this computer (asks your password)"}]}
+      - name: Distributions
+        items:
+          - {id: box-arch, name: Arch, summary: "With paru, for the AUR", later: "nekozame-box arch"}
+          - {id: box-debian, name: Debian, summary: "Plain stable Debian", later: "nekozame-box debian"}
+          - {id: box-ubuntu, name: Ubuntu, summary: "For programs made only for Ubuntu", later: "nekozame-box ubuntu"}
+          - {id: box-opensuse, name: openSUSE, summary: "Tumbleweed, rolling", later: "nekozame-box opensuse"}
+          - {id: box-alpine, name: Alpine, summary: "Tiny, with musl", later: "nekozame-box alpine"}
+      - name: Hacking
+        about: "Proxychains through Tor, wordlists in /usr/share/wordlists, the apps in your menu. A root box is less walled off from this computer; raw scans, Wi-Fi monitor mode and lab VPNs need one."
+        items:
+          - id: box-blackarch
+            name: BlackArch
+            summary: "Arch with BlackArch's tools"
+            later: "nekozame-box blackarch"
+            options:
+              - {id: tools, name: Tools, kind: menu, values: [{id: essentials, name: "Essentials: about 110 tools hackers use most"}, {id: officials, name: "BlackArch's own pick (blackarch-officials)"}, {id: ess-cats, name: "Essentials and the categories below"}, {id: cats, name: "Only the categories below"}, {id: everything, name: "Everything: all ~2,900 tools, 50 GB or more"}, {id: none, name: "None for now"}]}
+              - {id: categories, name: Categories, kind: ticks, when: "tools=ess-cats|cats", values: [ai, anti-forensic, automation, automobile, backdoor, binary, bluetooth, code-audit, config, cracker, crypto, database, debugger, decompiler, defensive, disassembler, dos, drone, exploitation, fingerprint, firmware, forensic, fuzzer, gpu, hardware, honeypot, ids, keylogger, malware, misc, mobile, networking, nfc, packer, proxy, radio, recon, reversing, scanner, sniffer, social, spoof, stego, threat-model, tunnel, unpacker, voip, webapp, windows, wireless, wordlist]}
+              - {id: rootbox, name: "Root or normal box", kind: menu, values: [{id: normal, name: "Normal box: walled off from this computer"}, {id: root, name: "Root box: raw scans, Wi-Fi monitor mode and lab VPNs work (asks your password to enter)"}]}
+          - id: box-kali
+            name: Kali
+            summary: "Kali Linux's tools"
+            later: "nekozame-box kali"
+            options:
+              - {id: tools, name: Tool set, kind: menu, values: [{id: top10, name: "Top 10: the ten best known tools"}, {id: headless, name: "Headless: the command-line tools of a normal Kali"}, {id: default, name: "Default: everything a normal Kali has, apps too"}, {id: large, name: "Large: more than the default"}, {id: everything, name: "Everything: all of Kali's tools (very large)"}]}
+              - {id: rootbox, name: "Root or normal box", kind: menu, values: [{id: normal, name: "Normal box: walled off from this computer"}, {id: root, name: "Root box: raw scans, Wi-Fi monitor mode and lab VPNs work (asks your password to enter)"}]}
+          - id: box-parrot
+            name: Parrot
+            summary: "Parrot Security's tools"
+            later: "nekozame-box parrot"
+            options:
+              - {id: tools, name: Tools, kind: menu, values: [{id: full, name: "All of them (parrot-tools-full)"}, {id: cats, name: "The categories below"}]}
+              - {id: categories, name: Categories, kind: ticks, when: "tools=cats", values: [infogathering, vuln, web, pwn, password, postexploit, maintain, sniff, wireless, reversing, forensics, cloud, ai, automotive, reporting]}
+              - {id: rootbox, name: "Root or normal box", kind: menu, values: [{id: normal, name: "Normal box: walled off from this computer"}, {id: root, name: "Root box: raw scans, Wi-Fi monitor mode and lab VPNs work (asks your password to enter)"}]}
+          - {id: box-remnux, name: REMnux, summary: "Malware analysis and reverse engineering", later: "nekozame-box remnux"}
+          - {id: box-forensics, name: Forensics, summary: "Disk and memory forensics", later: "nekozame-box forensics"}
+          - {id: box-hardware, name: Hardware Hacking, summary: "Flipper Zero, ESP32, Arduino, Pico, logic analysers", later: "nekozame-box hardware",
+             options: [{id: host, name: "Devices work without root", kind: yesno, default: "yes", summary: "Adds you to the device groups and copies the box's device rules to this computer (asks your password)"}]}
+      - name: Multimedia
+        items:
+          - {id: box-resolve, name: DaVinci Resolve, summary: "Video editing and colour", later: "nekozame-box resolve",
+             options: [{id: host, name: "Graphics card access", kind: yesno, default: "yes", summary: "Adds you to the render and video groups Resolve needs (asks your password)"}]}
+          - {id: box-sdr, name: Radio, summary: "Software-defined radio: GNU Radio, GQRX, SDR++", later: "nekozame-box sdr",
+             options: [{id: host, name: "Devices work without root", kind: yesno, default: "yes", summary: "Adds you to the device groups and copies the box's device rules to this computer (asks your password)"}]}
+      - name: Office
+        items:
+          - {id: box-writing, name: Writing, summary: "TeX Live, pandoc, for papers, theses and books", later: "nekozame-box writing"}
+      - name: Science
+        items:
+          - {id: box-ai, name: AI, summary: "PyTorch on this computer's graphics card, local models", later: "nekozame-box ai",
+             options: [{id: host, name: "Graphics card access", kind: yesno, default: "yes", summary: "On AMD cards: adds you to the render group ROCm needs (asks your password)"}]}
+          - {id: box-science, name: Data Science, summary: "Jupyter, the Python science stack, R and Julia", later: "nekozame-box science"}
+          - {id: box-engineering, name: Engineering, summary: "KiCad, FreeCAD, OpenSCAD, QGIS and GDAL", later: "nekozame-box engineering"}
+
+  - name: Tweaks
+    categories:
+      - name: Display
+        choice: true
+        niri: true
+        about: "Your screens' scale and refresh rate. Change them any time: ujust nekozame-display."
+        items:
+          - {id: display-auto, name: "nekozame's suggestion", summary: "The sharpest scale that fits, the highest refresh rate, VRR kept", pick: true,
+             command: "nekozame-display --auto && touch ${XDG_STATE_HOME:-$HOME/.local/state}/nekozame/display-done",
+             check: "test -e ${XDG_STATE_HOME:-$HOME/.local/state}/nekozame/display-done"}
+          - {id: display-keep, name: "Leave as it is", summary: "Keep what the screen reports"}
+      - name: Interface Font
+        choice: true
+        about: "Apps and the bar. Change it any time: ujust nekozame-fonts."
+        items:
+          - {id: ui-system, name: "System's own", summary: "Fedora's default", pick: true}
+          - {id: ui-opendyslexic, name: OpenDyslexic, summary: "Easier to read with dyslexia"}
+          - {id: ui-opendyslexicalt, name: OpenDyslexic Alt, summary: "The same, with a simpler a and g"}
+      - name: Code Font
+        choice: true
+        about: "The terminal and editors. All Nerd Fonts, so icons show."
+        items:
+          - {id: code-jetbrains, name: JetBrains Mono, summary: "Clear and tall", pick: true}
+          - {id: code-firacode, name: FiraCode, summary: "With ligatures"}
+          - {id: code-hack, name: Hack, summary: "Plain and sturdy"}
+          - {id: code-opendyslexic, name: OpenDyslexic Mono, summary: "Easier to read with dyslexia"}
+      - name: Firewall
+        about: "Nothing comes in from the local network or public Wi-Fi; Tailscale is trusted, so your own devices still reach each other. Tick what the local network may reach too."
+        items:
+          - {id: firewall, name: "Closed to the local network", summary: "Only replies, DHCPv6 and mDNS (printers) come in; everything over Tailscale works", pick: true,
+             root: firewall, check: "[ \"$(firewall-cmd --get-default-zone 2>/dev/null)\" = nekozame ]"}
+          - {id: lan-steam, name: "Steam Remote Play", summary: "Steam's streaming and downloads from other PCs on the local network",
+             root: lan-steam, check: "firewall-cmd --zone=nekozame --query-service=steam-streaming >/dev/null 2>&1"}
+          - {id: lan-sunshine, name: "Sunshine", summary: "Moonlight on the local network can reach this PC's Sunshine (its admin page stays closed)", variants: [amd, nvidia],
+             root: lan-sunshine, check: "firewall-cmd --zone=nekozame --query-service=nekozame-sunshine >/dev/null 2>&1"}
+      - name: Privacy
+        about: "Wi-Fi and DNS. Each can be undone by removing its file (the tooltip says which)."
+        items:
+          - {id: privacy-mac, name: "Random MAC per network", summary: "Already on in Fedora: each Wi-Fi network sees its own made-up hardware address, the same every time", always: true}
+          - {id: privacy-hostname, name: "Hide the hostname", summary: "Wi-Fi routers aren't told this computer's name (/etc/NetworkManager/conf.d/90-nekozame-wifi-hostname.conf)", pick: true,
+             root: privacy-hostname, check: "test -e /etc/NetworkManager/conf.d/90-nekozame-wifi-hostname.conf"}
+          - {id: privacy-dns, name: "Encrypted DNS", summary: "DNS over TLS when the network's DNS supports it (/etc/systemd/resolved.conf.d/90-nekozame-dns-tls.conf)", pick: true,
+             root: privacy-dns, check: "test -e /etc/systemd/resolved.conf.d/90-nekozame-dns-tls.conf"}
+          - {id: privacy-ipv6, name: "IPv6 privacy addresses", summary: "Temporary IPv6 addresses that change (/etc/NetworkManager/conf.d/90-nekozame-ipv6-privacy.conf)", pick: true,
+             root: privacy-ipv6, check: "test -e /etc/NetworkManager/conf.d/90-nekozame-ipv6-privacy.conf"}
+      - name: Hardening
+        choice: true
+        about: "How strict the kernel is. Balanced keeps games, anti-cheat and debuggers working; Strict limits debuggers to what they start (sudo to attach), no kexec, no SysRq."
+        items:
+          - {id: hardening-balanced, name: Balanced, summary: "Kernel addresses and log hidden, stricter /tmp, no ICMP redirects", pick: true,
+             root: hardening-balanced, check: "cmp -s /usr/share/nekozame-os/hardening/balanced.conf /etc/sysctl.d/90-nekozame-hardening.conf"}
+          - {id: hardening-strict, name: Strict, summary: "Balanced, plus debuggers only on what they start, no kexec, no SysRq, hardened BPF",
+             root: hardening-strict, check: "cmp -s /usr/share/nekozame-os/hardening/strict.conf /etc/sysctl.d/90-nekozame-hardening.conf"}
+          - {id: hardening-off, name: "Off", summary: "Fedora's own settings", root: hardening-off}
+      - name: System
+        about: "Each is off unless you tick it."
+        items:
+          - {id: autologin, name: Automatic Login, summary: "Log in without a password at start-up", variants: [amd, nvidia], root: autologin, check: "nekozame-autologin status >/dev/null"}
+          - {id: decky, name: Decky Loader, summary: "Plugins for Steam's Game Mode, with nekozame's", variants: [amd, nvidia], root: decky, check: "test -f /etc/systemd/system/plugin_loader.service"}

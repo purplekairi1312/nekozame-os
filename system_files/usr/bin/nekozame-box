@@ -1,0 +1,556 @@
+#!/bin/bash
+# nekozame-box: ready-made distrobox boxes, each set up for one kind of work, all with
+# nekozame's colours, prompt marker and fetch inside. your home is shared with them, so
+# your files and dotfiles are there too; their apps show up in your app menu.
+#   nekozame-box list            the boxes: id, name, what it's for (tab separated)
+#   nekozame-box ID              make that box and set it up. run it again any time to
+#                                update the box (or repair it)
+#   nekozame-box remove ID       remove the box and what it put in your app menu
+#   nekozame-box enter ID        a shell in it (same as distrobox enter, root boxes too)
+# the hacking boxes (blackarch, kali, parrot) ask whether to be a root box: raw network
+# scans, wi-fi monitor mode and lab vpns need one.
+# Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
+set -uo pipefail
+[ -r /usr/share/nekozame-os/colors.sh ] && . /usr/share/nekozame-os/colors.sh  # gum in nekozame's colours
+
+STATE="${XDG_CONFIG_HOME:-$HOME/.config}/nekozame/boxes"
+LABEL=org.nekozame.box
+ARCH_IMG=quay.io/toolbx/arch-toolbox:latest
+FEDORA_IMG=registry.fedoraproject.org/fedora-toolbox:44
+DEBIAN_IMG=quay.io/toolbx-images/debian-toolbox:13
+KALI_IMG=docker.io/kalilinux/kali-rolling:latest
+BLACKARCH_STRAP_SHA1=d338a4bb95d9e09f97508da68ac9e17d963b85f6  # from blackarch.org/downloads.html
+NOTES=()
+
+# id|name|what it's for. the order is the order the setup shows them in
+BOXES=(
+    "blackarch|BlackArch|Arch with the BlackArch repository: about 2,900 security tools"
+    "kali|Kali|Kali Linux's tools, from a small set up to all of them"
+    "parrot|Parrot|Parrot Security's tools, by category"
+    "remnux|REMnux|Malware analysis and reverse engineering (a large download, about 6 GB)"
+    "forensics|Forensics|Disk and memory forensics: Autopsy, Sleuth Kit, Volatility and more"
+    "hardware|Hardware hacking|Flipper Zero, ESP32, Arduino and Pico: PlatformIO, ufbt, OpenOCD, sigrok"
+    "sdr|Radio and SDR|GNU Radio, GQRX, SDR++, SDRangel, dump1090, Gpredict"
+    "android|Android|adb, fastboot, the SDK manager, apktool and Heimdall"
+    "arch|Arch with AUR|Plain Arch with paru, for things only the AUR has"
+    "ubuntu|Ubuntu|Ubuntu 24.04, for programs made only for Ubuntu"
+    "debian|Debian|Debian 13, for programs made for Debian"
+    "fedora-dev|Fedora dev|Compilers and build tools: C, C++, Rust, Go, Python, Node"
+    "opensuse|openSUSE|openSUSE Tumbleweed, rolling, with many packages"
+    "alpine|Alpine|Alpine, tiny and musl-based, for testing and packaging"
+    "resolve|DaVinci Resolve|Blackmagic's video editor, which needs its own box (davincibox)"
+    "science|Science and data|JupyterLab, the Python science stack, R and Julia"
+    "writing|Writing|Full TeX Live, pandoc, biber and TeXstudio"
+    "ai|AI and ML|PyTorch for this computer's graphics card, in a Python environment"
+    "webdev|Web dev|Node, PHP, Go, PostgreSQL, MariaDB, Valkey, Caddy"
+    "devops|DevOps and cloud|kubectl, Helm, OpenTofu, Ansible, k9s and the AWS and Azure tools"
+    "engineering|Engineering and maps|KiCad, OpenSCAD, PrusaSlicer, QGIS and GDAL"
+    "gamedev|Game dev|Godot, SDL, raylib, LÖVE, Tiled, and Aseprite built from the AUR"
+)
+
+pink() { if command -v gum >/dev/null; then gum style --foreground "#ffc0e5" --bold "$*"; else echo "$*"; fi; }
+say() { echo "  $*"; }
+die() { echo "nekozame-box: $*" >&2; exit 1; }
+# nekozame Setup's Containers tab answers first (NEKOZAME_ANSWER_*); what it answered isn't asked
+answer() { local v="NEKOZAME_ANSWER_$1"; printf '%s' "${!v:-}"; }  # answer KEY
+confirm() { # confirm QUESTION [KEY]
+    if [ -n "${2:-}" ] && [ -n "$(answer "$2")" ]; then [ "$(answer "$2")" = yes ]; return; fi
+    if command -v gum >/dev/null && [ -t 0 ]; then gum confirm "$1"; else read -r -p "$1 [y/N] " a; [[ "$a" == [yY]* ]]; fi
+}
+choose() { # choose HEADER OPTION...: one of them
+    local h="$1"; shift
+    if command -v gum >/dev/null && [ -t 0 ]; then gum choose --header "$h" "$@"; else
+        local i=1 o; echo "$h" >&2; for o in "$@"; do echo "  $i. $o" >&2; i=$((i + 1)); done
+        read -r -p "Number: " i; [ "$i" -ge 1 ] 2>/dev/null && [ "$i" -le $# ] && echo "${!i}"; fi
+}
+choose_many() { # choose_many HEADER OPTION...: any of them, one per line
+    local h="$1"; shift
+    if command -v gum >/dev/null && [ -t 0 ]; then gum choose --no-limit --height 20 --header "$h" "$@"; else
+        local i=1 o n; echo "$h" >&2; for o in "$@"; do echo "  $i. $o" >&2; i=$((i + 1)); done
+        read -r -p "Numbers, with spaces: " -a n; for i in "${n[@]}"; do [ "$i" -ge 1 ] 2>/dev/null && [ "$i" -le $# ] && echo "${!i}"; done; fi
+}
+first() { echo "${1%%|*}"; }
+
+info() { # info ID: sets NAME and ABOUT, false when there's no such box
+    local b
+    for b in "${BOXES[@]}"; do
+        if [ "$(first "$b")" = "$1" ]; then
+            b="${b#*|}"; NAME="${b%%|*}"; ABOUT="${b#*|}"; return 0
+        fi
+    done
+    return 1
+}
+
+# --- running things in a box --------------------------------------------------------------
+
+podman_() { if [ "$ROOT" = 1 ]; then sudo podman "$@"; else podman "$@"; fi; }
+db() { if [ "$ROOT" = 1 ]; then distrobox "$1" --root "${@:2}"; else distrobox "$@"; fi; }
+as_root() { # as_root SCRIPT: in the box, as its root, without sudo (root boxes have a password)
+    # podman's own errors (125) can come while distrobox is still rewriting the box's user
+    # list just after it starts: those are tried again, the script's own failures aren't
+    local try=0 rc
+    while :; do
+        podman_ exec -i -u 0 "$BOX" bash -s <<<"set -e; $1"  # uid 0: no lookup in the box's passwd, which distrobox may be rewriting
+        rc=$?
+        { [ $rc -eq 125 ] || [ $rc -eq 126 ]; } && [ $try -lt 4 ] || return $rc
+        try=$((try + 1)); sleep 3
+    done
+}
+as_you() { # as_you SCRIPT: in the box as you. podman's own errors (125, 126) while distrobox
+    # rewrites the box's users at a restart are tried again
+    local try=0 rc
+    while :; do
+        # by number, not name: podman reads the box's user list once, and the box's own
+        # updates can replace that file under it
+        podman_ exec -i -u "$(id -u):$(id -g)" -w "$HOME" -e HOME="$HOME" -e USER="$USER" \
+            -e CONTAINER_ID="$BOX" -e DISTROBOX_ENTER_PATH=/usr/bin/distrobox-enter "$BOX" bash -lc "$1"
+        rc=$?
+        { [ $rc -eq 125 ] || [ $rc -eq 126 ]; } && [ $try -lt 4 ] || return $rc
+        try=$((try + 1)); sleep 3
+    done
+}
+ready() { # wait until the box has started and has your user in it (distrobox adds it last)
+    local try=0
+    until db enter "$BOX" -- true >/dev/null 2>&1; do
+        try=$((try + 1)); [ $try -lt 10 ] || die "the box doesn't start"
+        # podman can keep an old copy of the box's user list from before distrobox added
+        # you: a restart makes it read the new one
+        [ $try -eq 4 ] && podman_ stop -t 5 "$BOX" >/dev/null 2>&1
+        sleep 3
+    done
+}
+
+install() { # install PACKAGE...: with the box's own package manager, updating it first
+    case "$FAMILY" in
+        arch) as_root "pacman -Syu --noconfirm --needed $*" ;;
+        deb) as_root "export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get -y full-upgrade; apt-get install -y $*" ;;
+        fedora) as_root "dnf -y upgrade --refresh; dnf -y install $*" ;;
+        suse) as_root "zypper -n --gpg-auto-import-keys dup; zypper -n install $*" ;;
+        alpine) as_root "apk upgrade; apk add $*" ;;
+    esac
+}
+maybe() { # maybe PACKAGE...: each one if the box's distro has it, quietly skipped if not
+    local p
+    for p in "$@"; do
+        case "$FAMILY" in
+            arch) as_root "pacman -S --noconfirm --needed $p" ;;
+            deb) as_root "DEBIAN_FRONTEND=noninteractive apt-get install -y $p" ;;
+            fedora) as_root "dnf -y install $p" ;;
+            suse) as_root "zypper -n install $p" ;;
+            alpine) as_root "apk add $p" ;;
+        esac >/dev/null 2>&1 || true
+    done
+}
+
+export_apps() { # export_apps NAME...: the box's apps in your app menu, those it has
+    local a
+    for a in "$@"; do
+        as_you "command -v distrobox-export >/dev/null && ls /usr/share/applications/ | grep -qi -- '$a' && distrobox-export --app '$a'" >/dev/null 2>&1 \
+            && say "✓ $a in your app menu"
+    done
+}
+export_bins() { # export_bins PATH...: commands from the box you can run in your own terminal
+    local b
+    for b in "$@"; do
+        if as_you "test -x '$b' && distrobox-export --bin '$b' --export-path '$HOME/.local/bin'" >/dev/null 2>&1; then
+            echo "$HOME/.local/bin/$(basename "$b")" >> "$STATE/$ID.bins"
+            say "✓ $(basename "$b") in your terminal too"
+        fi
+    done
+}
+
+nekozame_inside() {
+    # the same look in every box: gum's colours, the editor you picked, a marker in the prompt
+    # (where starship doesn't show its own), and fetch in nekozame's colours with the box's logo
+    as_root "mkdir -p /etc/nekozame-box
+f=/run/host/usr/share/nekozame-os/fastfetch/config.jsonc
+[ ! -r \$f ] || sed '/nekozame-fetch-image/d' \$f > /etc/nekozame-box/fastfetch.jsonc
+cat > /etc/profile.d/nekozame-box.sh <<'SH'
+# nekozame in this box (nekozame-box): the host's colours for gum, your editor, a marker in
+# the prompt so you know you're in a box, and fetch in nekozame's colours
+[ -r /run/host/usr/share/nekozame-os/colors.sh ] && . /run/host/usr/share/nekozame-os/colors.sh
+if [ -s \"\$HOME/.config/nekozame/editor\" ]; then ed=\$(cat \"\$HOME/.config/nekozame/editor\"); else ed=\"emacsclient -t -a ''\"; fi
+command -v \"\${ed%% *}\" >/dev/null 2>&1 || ed=\"distrobox-host-exec \$ed\"
+export EDITOR=\"\$ed\" VISUAL=\"\$ed\"; unset ed
+if [ -n \"\${BASH_VERSION:-}\" ] && [ -n \"\${PS1:-}\" ] && ! command -v starship >/dev/null 2>&1 &&
+    case \"\$PS1\" in *📦*|*\"\${CONTAINER_ID:-@@}\"*) false ;; *) true ;; esac; then
+    PS1=\"\\[\\e[38;2;255;192;229m\\]⬢ \${CONTAINER_ID:-box}\\[\\e[0m\\] \$PS1\"
+fi
+[ -r /etc/nekozame-box/fastfetch.jsonc ] && alias fastfetch='fastfetch -c /etc/nekozame-box/fastfetch.jsonc --color \"38;2;255;192;229\"'
+SH"
+    maybe gum fastfetch tmux git
+}
+
+host_group() { # host_group GROUP WHY: offer to add you to a group on this computer
+    id -nG "$USER" | grep -qw "$1" && return 0
+    if confirm "$2 That needs you in the '$1' group on this computer. Add you now (your password)?" HOST; then
+        # on an image-based system the group lives in /usr/lib/group until it's copied over
+        sudo bash -c "grep -q '^$1:' /etc/group || grep '^$1:' /usr/lib/group >> /etc/group; usermod -aG '$1' '$USER'" \
+            && NOTES+=("Log out and back in once, so the '$1' group counts.")
+    fi
+}
+host_udev() { # host_udev WHY FILE...: the box's device rules onto this computer, so devices work without root
+    local f have=() tmp
+    for f in "$@"; do as_root "test -f $f" 2>/dev/null && have+=("$f"); done
+    [ ${#have[@]} -gt 0 ] || return 0
+    confirm "$1 Copy the box's device rules to this computer (your password)?" HOST || return 0
+    tmp=$(mktemp -d)
+    for f in "${have[@]}"; do as_root "cat $f" > "$tmp/$(basename "$f")"; done
+    sudo cp "$tmp"/* /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+    rm -rf "$tmp"
+    NOTES+=("Plug your devices in again, so the new rules apply.")
+}
+
+gpu() { # nvidia, amd or none: the graphics card PyTorch can use here
+    if grep -qs nvidia /usr/share/ublue-os/image-info.json && command -v nvidia-smi >/dev/null; then echo nvidia; return; fi
+    grep -qs 0x1002 /sys/class/drm/card*/device/vendor && { echo amd; return; }
+    echo none
+}
+
+# --- the boxes ---------------------------------------------------------------------------
+
+# what each needs before it's made: the image, the package family, and extra podman flags
+plan() {
+    FAMILY=fedora IMAGE=$FEDORA_IMG FLAGS=() EXTRA=() HACK=0 BOX="$ID"
+    case "$ID" in
+        blackarch) FAMILY=arch IMAGE=$ARCH_IMG HACK=1 ;;
+        kali|forensics) FAMILY=deb IMAGE=$KALI_IMG; [ "$ID" = kali ] && HACK=1 ;;
+        parrot) FAMILY=deb IMAGE=docker.io/parrotsec/core:latest HACK=1 ;;
+        remnux) FAMILY=deb IMAGE=docker.io/remnux/remnux-distro:noble ;;
+        android|debian) FAMILY=deb IMAGE=$DEBIAN_IMG ;;
+        ubuntu) FAMILY=deb IMAGE=quay.io/toolbx/ubuntu-toolbox:24.04 ;;
+        arch|gamedev) FAMILY=arch IMAGE=$ARCH_IMG ;;
+        opensuse) FAMILY=suse IMAGE=registry.opensuse.org/opensuse/distrobox:latest ;;
+        alpine) FAMILY=alpine IMAGE=quay.io/toolbx-images/alpine-toolbox:latest ;;
+        resolve)
+            # davincibox (github.com/zelikos/davincibox, Apache-2.0) has what Resolve needs. its
+            # launcher looks for a box called davincibox
+            BOX=davincibox
+            if [ "$(gpu)" = nvidia ]; then IMAGE=ghcr.io/zelikos/davincibox:latest FLAGS=(--device nvidia.com/gpu=all)
+            else IMAGE=ghcr.io/zelikos/davincibox-opencl:latest; fi ;;
+        ai) [ "$(gpu)" = nvidia ] && EXTRA=(--nvidia) ;;
+    esac
+}
+
+setup_blackarch() {
+    # blackarch's own installer, checked against the sum blackarch.org publishes
+    as_root "cd /tmp; curl -fsSLO https://blackarch.org/strap.sh
+echo '$BLACKARCH_STRAP_SHA1  strap.sh' | sha1sum -c
+grep -q '^\[blackarch\]' /etc/pacman.conf || bash strap.sh
+sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/; s/^#Color/Color/' /etc/pacman.conf
+grep -q ILoveCandy /etc/pacman.conf || sed -i '/^Color/a ILoveCandy' /etc/pacman.conf
+grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+pacman -Syu --noconfirm" || return 1
+    local essentials="nmap masscan rustscan naabu dnsx subfinder amass httpx katana-pd waybackurls gau arjun
+        ffuf gobuster feroxbuster dirsearch whatweb nikto wpscan nuclei sqlmap burpsuite zaproxy mitmproxy
+        metasploit exploitdb impacket netexec responder bloodhound bloodhound-python evil-winrm
+        enum4linux-ng smbmap smbclient kerbrute certipy freerdp
+        hashcat john hydra hashid haiti crunch cewl seclists
+        ghidra radare2 rizin rz-cutter gdb pwndbg python-pwntools ropgadget ropper one_gadget checksec binwalk strace ltrace upx yara
+        wireshark-qt termshark tcpdump aircrack-ng hcxtools hcxdumptool bettercap kismet wifite reaver mdk4 macchanger
+        theharvester recon-ng sherlock spiderfoot
+        proxychains-ng tor chisel ligolo-ng sshuttle socat openbsd-netcat openvpn wireguard-tools pspy peass sliver"
+    local pick
+    case "$(answer TOOLS)" in
+        essentials) pick="Essentials:" ;; officials) pick="BlackArch's own pick" ;; ess-cats) pick="Essentials and the categories I pick" ;;
+        cats) pick="Only the categories I pick" ;; everything) pick="Everything:" ;; none) pick="None" ;;
+    esac
+    [ -n "$pick" ] || pick=$(choose "Which tools?" \
+        "Essentials: about 110 tools hackers use most (recon, web, Active Directory, cracking, reversing, wi-fi)" \
+        "BlackArch's own pick: blackarch-officials, its most popular tools" \
+        "Essentials and the categories I pick" \
+        "Only the categories I pick" \
+        "Everything: all ~2,900 tools, 50 GB or more" \
+        "None for now (pacman -S or pacman -Sg blackarch-<category> later)")
+    local pkgs="" cats
+    case "$pick" in
+        Essentials:*) pkgs=$essentials ;;
+        Essentials\ and*) pkgs=$essentials ;;
+        BlackArch*) pkgs=blackarch-officials ;;
+        Everything:*) pkgs=blackarch ;;
+    esac
+    if [[ "$pick" == *categories* ]]; then
+        cats=$(as_root "pacman -Sg | grep -o '^blackarch-[a-z-]*' | sort -u" | sed 's/^blackarch-//')
+        if [ -n "$(answer CATEGORIES)" ]; then
+            # only categories BlackArch really has
+            pkgs+=" $(for c in $(answer CATEGORIES); do grep -qx "$c" <<< "$cats" && echo "blackarch-$c"; done | tr '\n' ' ')"
+        else
+            # shellcheck disable=SC2086
+            pkgs+=" $(choose_many "Categories (space ticks, Enter goes on)" $cats | sed 's/^/blackarch-/' | tr '\n' ' ')"
+        fi
+    fi
+    if [ -n "${pkgs// /}" ]; then
+        # shellcheck disable=SC2086
+        install $pkgs || return 1
+    fi
+    hacker_comforts
+    export_apps burpsuite zaproxy wireshark ghidra cutter
+}
+
+setup_kali() {
+    local pick meta
+    case "$(answer TOOLS)" in
+        top10) pick=Top ;; headless) pick=Headless ;; default) pick=Default ;; large) pick=Large ;; everything) pick=Everything ;;
+    esac
+    [ -n "$pick" ] || pick=$(choose "Which of Kali's tool sets?" \
+        "Top 10: the ten best known tools (small)" \
+        "Headless: the command-line tools of a normal Kali" \
+        "Default: everything a normal Kali install has, apps too" \
+        "Large: more than the default" \
+        "Everything: all of Kali's tools (very large)")
+    case "$pick" in
+        Top*) meta=kali-tools-top10 ;; Headless*) meta=kali-linux-headless ;; Default*) meta=kali-linux-default ;;
+        Large*) meta=kali-linux-large ;; Everything*) meta=kali-linux-everything ;; *) meta=kali-tools-top10 ;;
+    esac
+    install "$meta" || return 1
+    maybe seclists wordlists
+    hacker_comforts
+    export_apps burpsuite zaproxy wireshark ghidra
+}
+
+setup_parrot() {
+    local pick cats
+    case "$(answer TOOLS)" in full) pick=All ;; cats) pick=cats ;; esac
+    [ -n "$pick" ] || pick=$(choose "Which of Parrot's tools?" "All of them (parrot-tools-full)" "The categories I pick")
+    if [[ "$pick" == All* ]]; then install parrot-tools-full || return 1; else
+        cats=$(answer CATEGORIES | tr ' ' '\n')
+        [ -n "$cats" ] || cats=$(choose_many "Categories (space ticks, Enter goes on)" infogathering vuln web pwn password \
+            postexploit maintain sniff wireless reversing forensics cloud ai automotive reporting)
+        [ -n "$cats" ] && { install "$(echo "$cats" | sed 's/^/parrot-tools-/' | tr '\n' ' ')" || return 1; }
+    fi
+    hacker_comforts
+    export_apps burpsuite zaproxy wireshark ghidra
+}
+
+hacker_comforts() {
+    # proxychains through tor (nekozame's tor service, when it's on: the box shares this
+    # computer's network), with dns through it too; kali-style /usr/share/wordlists
+    as_root "for f in /etc/proxychains4.conf /etc/proxychains.conf; do
+    [ -f \$f ] || continue
+    sed -i 's/^socks4[[:space:]]\+127.0.0.1[[:space:]]\+9050/socks5 127.0.0.1 9050/; s/^#[[:space:]]*proxy_dns[[:space:]]*\$/proxy_dns/' \$f
+done
+mkdir -p /usr/share/wordlists
+[ -d /usr/share/seclists ] && ln -sfn /usr/share/seclists /usr/share/wordlists/seclists
+true"
+    maybe tmux zsh vim
+    [ "$ROOT" = 1 ] || NOTES+=("This is a normal box: raw scans (nmap -sS), wi-fi monitor mode and lab VPNs won't work. Run nekozame-box remove $ID, then nekozame-box $ID again for a root box.")
+    command -v tor >/dev/null && ! systemctl is-active -q tor 2>/dev/null \
+        && NOTES+=("proxychains goes through Tor: turn it on with sudo systemctl enable --now tor.")
+}
+
+setup_remnux() {
+    # the image is REMnux already (remnux/remnux-distro, REMnux's own container)
+    as_root "export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get -y full-upgrade" || return 1
+    NOTES+=("REMnux's tools are all in the box: distrobox enter remnux. Its docs: https://docs.remnux.org")
+}
+
+setup_forensics() {
+    install kali-tools-forensics pipx || return 1
+    as_you "pipx install volatility3 >/dev/null 2>&1 || pipx upgrade volatility3" && say "✓ Volatility 3 (vol)"
+    export_apps autopsy guymager
+}
+
+setup_hardware() {
+    install platformio esptool sigrok-cli pulseview openocd minicom picocom dfu-util avrdude python3-pyserial \
+        arm-none-eabi-gcc-cs arm-none-eabi-newlib flashrom usbutils pipx || return 1
+    # ufbt: the Flipper Zero's own tool for building and running apps (pypi: ufbt)
+    as_you "pipx install ufbt >/dev/null 2>&1 || pipx upgrade ufbt" && say "✓ ufbt (Flipper Zero apps)"
+    export_apps pulseview
+    host_group dialout "Serial ports (the Flipper, ESP32, Arduino) belong to the dialout group."
+    host_udev "Debug probes and logic analysers need device rules on this computer." \
+        /usr/lib/udev/rules.d/60-openocd.rules /usr/lib/udev/rules.d/60-libsigrok.rules
+}
+
+setup_sdr() {
+    install gnuradio gr-osmosdr gqrx rtl-sdr hackrf SoapySDR soapy-rtlsdr sdrangel sdrpp gpredict direwolf dump1090 urh || return 1
+    export_apps gqrx sdrangel sdrpp gpredict gnuradio-companion urh
+    host_udev "SDR dongles (RTL-SDR, HackRF) need device rules on this computer, or only root can use them." \
+        /usr/lib/udev/rules.d/10-rtl-sdr.rules /usr/lib/udev/rules.d/53-hackrf.rules
+}
+
+setup_android() {
+    install android-sdk-platform-tools android-sdk-platform-tools-common sdkmanager openjdk-21-jdk gradle \
+        apktool heimdall-flash unzip || return 1
+    export_bins /usr/bin/adb /usr/bin/fastboot
+    host_udev "Phones need device rules on this computer for adb and fastboot." /usr/lib/udev/rules.d/51-android.rules
+}
+
+setup_arch() {
+    install base-devel git || return 1
+    # paru from the aur (paru-bin: the release build, no rust toolchain needed)
+    as_you "command -v paru >/dev/null || { d=\$(mktemp -d) && git clone -q https://aur.archlinux.org/paru-bin.git \"\$d\" && cd \"\$d\" && makepkg -si --noconfirm; rm -rf \"\$d\"; }" \
+        && say "✓ paru (the AUR)"
+}
+
+setup_fedora-dev() {
+    install gcc gcc-c++ clang make cmake meson ninja-build gdb valgrind strace perf rust cargo rust-analyzer \
+        golang python3-devel python3-pip nodejs npm git pkgconf-pkg-config autoconf automake libtool
+}
+
+setup_plain() {
+    case "$FAMILY" in
+        deb) install build-essential git ;;
+        suse) install -t pattern devel_basis && maybe git ;;
+        alpine) install build-base git ;;
+    esac
+}
+
+setup_resolve() {
+    local run dir
+    say "Resolve comes from Blackmagic's site (a form, then a .zip): blackmagicdesign.com/products/davinciresolve"
+    run=$(if command -v gum >/dev/null; then gum input --header "Where is the file you downloaded?" --placeholder "$HOME/Downloads/DaVinci_Resolve_..._Linux.zip"
+          else read -r -p "Where is the file you downloaded? " r; echo "$r"; fi)
+    run="${run/#\~/$HOME}"
+    [ -f "$run" ] || { NOTES+=("No Resolve download given: run nekozame-box resolve again once you have it."); return 0; }
+    dir=$(mktemp -d -p "$HOME" .resolve-XXXX)
+    if [[ "$run" == *.zip ]]; then unzip -q "$run" -d "$dir" && run=$(ls "$dir"/*.run | head -1); fi
+    chmod +x "$run"
+    (cd "$dir" && "$run" --appimage-extract >/dev/null) || { rm -rf "$dir"; return 1; }
+    db enter "$BOX" -- setup-davinci "$dir/squashfs-root/AppRun" distrobox
+    local ok=$?
+    rm -rf "$dir"
+    as_root "dnf -y upgrade"
+    host_group render "Resolve uses your graphics card for its work."
+    host_group video "Resolve uses your graphics card for its work."
+    return $ok
+}
+
+setup_science() {
+    install python3-jupyterlab python3-ipykernel python3-numpy python3-scipy python3-pandas python3-matplotlib \
+        python3-seaborn python3-scikit-learn python3-sympy python3-statsmodels R R-IRkernel julia git-lfs || return 1
+    as_root "R -q -e 'IRkernel::installspec(user = FALSE)' >/dev/null 2>&1 || true"
+    export_bins /usr/bin/jupyter-lab /usr/bin/R /usr/bin/julia
+}
+
+setup_writing() {
+    install texlive-scheme-full pandoc biber latexmk python3-pygments hunspell-en ghostscript texstudio || return 1
+    export_apps texstudio
+    export_bins /usr/bin/pandoc /usr/bin/latexmk
+}
+
+setup_ai() {
+    install python3 python3-pip git git-lfs gcc || return 1
+    local g kind idx
+    g=$(gpu)
+    case "$g" in nvidia) kind=cu ;; amd) kind=rocm ;; *) kind=cpu ;; esac
+    # pytorch's newest build for this card: its index names change with each cuda and rocm
+    # release, so read them from pytorch's own list instead of fixing one here
+    idx=cpu
+    if [ "$kind" != cpu ]; then
+        idx=$(as_you "py=cp\$(python3 -c 'import sys;print(f\"{sys.version_info[0]}{sys.version_info[1]}\")')
+curl -fsSL https://download.pytorch.org/whl/torch/ | grep -o \"torch-[0-9.]*+$kind[0-9.]*-\$py-\" | sed 's/^torch-//; s/-cp.*//' \
+| sort -V | tail -1 | sed 's/.*+//'")
+        [ -n "$idx" ] || { idx=cpu; NOTES+=("PyTorch has no $g build for this Python yet; you have the one for the processor."); }
+    fi
+    as_you "python3 -m venv \"\$HOME/.local/share/nekozame-box/ai\" && . \"\$HOME/.local/share/nekozame-box/ai/bin/activate\" \
+&& pip install -q --upgrade pip && pip install -q --upgrade torch torchvision torchaudio --index-url https://download.pytorch.org/whl/$idx \
+&& pip install -q --upgrade huggingface_hub transformers accelerate jupyterlab" || return 1
+    say "✓ PyTorch ($idx) in ~/.local/share/nekozame-box/ai"
+    NOTES+=("AI box: distrobox enter ai, then: . ~/.local/share/nekozame-box/ai/bin/activate")
+    [ "$g" = amd ] && host_group render "PyTorch reaches AMD cards through ROCm."
+}
+
+setup_webdev() {
+    install nodejs npm php-cli composer golang python3 postgresql-server mariadb-server valkey sqlite caddy httpie || return 1
+    NOTES+=("Web dev box: databases don't start by themselves in a box; e.g. pg_ctl, mariadbd-safe or valkey-server.")
+}
+
+setup_devops() {
+    install kubernetes-client helm opentofu ansible awscli2 azure-cli podman-compose k9s jq yq git || return 1
+    export_bins /usr/bin/kubectl /usr/bin/helm /usr/bin/tofu /usr/bin/ansible /usr/bin/ansible-playbook /usr/bin/k9s
+}
+
+setup_engineering() {
+    install kicad kicad-packages3d openscad prusa-slicer qgis gdal python3-gdal || return 1
+    export_apps kicad openscad PrusaSlicer qgis
+    NOTES+=("FreeCAD isn't in Fedora 44: get it from Flathub (org.freecad.FreeCAD).")
+}
+
+setup_gamedev() {
+    setup_arch || return 1
+    install godot sdl3 sdl2-compat raylib love tiled || return 1
+    if confirm "Build Aseprite from the AUR too? It compiles for 10 to 30 minutes." ASEPRITE; then
+        as_you "paru -S --noconfirm --needed aseprite" && say "✓ Aseprite"
+    fi
+    export_apps godot tiled aseprite love
+}
+
+# --- make, update, remove ---------------------------------------------------------------
+
+exists() { podman_ container exists "$BOX" 2>/dev/null; }
+ours() { [ "$(podman_ container inspect -f "{{ index .Config.Labels \"$LABEL\" }}" "$BOX" 2>/dev/null)" = "$ID" ]; }
+
+make_box() {
+    command -v distrobox >/dev/null || die "distrobox isn't installed"
+    info "$ID" || die "no box called $ID (nekozame-box list)"
+    plan
+    mkdir -p "$STATE"
+    ROOT=0
+    [ -e "$STATE/$ID.root" ] && ROOT=1
+    pink "$NAME"
+    say "$ABOUT"
+    if ! exists; then
+        if [ "$HACK" = 1 ] && ! [ -e "$STATE/$ID.made" ]; then
+            echo
+            say "A root box or a normal box? Some tools need real network rights, which only a root box has:"
+            say "raw scans (nmap -sS), wi-fi monitor mode (aircrack-ng) and VPNs to practice labs (HTB, THM)."
+            say "A root box is less walled off from this computer, and asks your password to enter it."
+            local kind; kind=$(answer ROOTBOX)
+            [ -n "$kind" ] || { [ "$(choose "Which?" "Root box: everything works" "Normal box: walled off, without those")" = "Root box: everything works" ] && kind=root; }
+            if [ "$kind" = root ]; then
+                ROOT=1; touch "$STATE/$ID.root"
+            fi
+        fi
+        [ "$ROOT" = 1 ] && FLAGS+=(--cap-add=NET_RAW --cap-add=NET_ADMIN --device /dev/net/tun)
+        say "Making the box (the first download can take a while)…"
+        local flags="--label $LABEL=$ID ${FLAGS[*]}"
+        db create --yes --pull --name "$BOX" --image "$IMAGE" --additional-flags "$flags" "${EXTRA[@]}" || die "couldn't make the box"
+        [ "$ROOT" = 1 ] && say "It asks for a password for you inside the box once: that's the box's own sudo password."
+        ready
+    elif ! ours; then
+        die "there's already a box called $BOX that nekozame-box didn't make: rename or remove it first (distrobox rm $BOX)"
+    else
+        say "Updating it…"
+        ready
+    fi
+    touch "$STATE/$ID.made"
+    nekozame_inside
+    local fn="setup_$ID"
+    case "$ID" in ubuntu|debian|opensuse|alpine) fn=setup_plain ;; esac
+    "$fn"
+    local ok=$?
+    # a restart, so podman reads the box's user list fresh for your next distrobox enter
+    podman_ stop -t 5 "$BOX" >/dev/null 2>&1
+    if [ $ok -eq 0 ]; then
+        local how="distrobox enter $BOX"; [ "$ROOT" = 1 ] && how="distrobox enter --root $BOX"
+        echo; pink "✓ $NAME is ready: $how"
+    else
+        echo; echo "  ! $NAME didn't finish. Run nekozame-box $ID again to try once more." >&2
+        exit 1
+    fi
+    local n; for n in "${NOTES[@]}"; do say "· $n"; done
+}
+
+remove_box() {
+    info "$ID" || die "no box called $ID"
+    plan
+    ROOT=0; [ -e "$STATE/$ID.root" ] && ROOT=1
+    exists || { say "There's no $NAME box."; return 0; }
+    ours || die "the box called $BOX wasn't made by nekozame-box; remove it yourself: distrobox rm $BOX"
+    confirm "Remove the $NAME box? Your home and its files stay; what's only inside the box goes." || exit 0
+    [ "$ID" = resolve ] && db enter "$BOX" -- add-davinci-launcher remove >/dev/null 2>&1
+    db rm --force "$BOX"
+    if [ -f "$STATE/$ID.bins" ]; then xargs -r rm -f < "$STATE/$ID.bins"; fi
+    # the menu entries it exported are named after the box
+    rm -f "$HOME/.local/share/applications/$BOX-"*.desktop
+    rm -f "$STATE/$ID".*
+    say "✓ removed"
+}
+
+case "${1:-}" in
+    list) for b in "${BOXES[@]}"; do echo "$b" | tr '|' '\t'; done ;;
+    remove) ID="${2:-}"; [ -n "$ID" ] || die "which box? nekozame-box list"; remove_box ;;
+    enter) ID="${2:-}"; info "$ID" || die "no box called $ID"; plan; ROOT=0; [ -e "$STATE/$ID.root" ] && ROOT=1; db enter "$BOX" ;;
+    ""|-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) ID="$1"; make_box ;;
+esac

@@ -1,7 +1,9 @@
 #!/bin/bash
-# nekozame-apps-theme [zen|discord|bitwig|tauon|heroic]: the nekozame look in apps that keep it
+# nekozame-apps-theme [zen|helium|discord|bitwig|tauon|heroic]: the nekozame look in apps that keep it
 # in your profile or need a little patching. all of them without an argument.
 #   zen:     see-through toolbars, and pages, github and youtube in nekozame
+#   helium:  the same dark reader colours (its extensions and toolbar colour come from
+#            /etc/chromium/policies)
 #   discord: the official app, through vencord
 #   tauon:   the music player
 #   heroic:  heroic games launcher
@@ -121,6 +123,15 @@ zen() {
     echo "    ImprovedTube (YouTube): Settings → Backup & Reset → Import settings → nekozame-improvedtube.json"
 }
 
+helium() {
+    if [ ! -x "$HOME/.local/bin/helium" ]; then note "no Helium: nekozame-helium installs it"; return; fi
+    # dark reader only takes its settings from an import, as in zen
+    mkdir -p "$HOME/Downloads"
+    cp "$T/darkreader/nekozame.json" "$HOME/Downloads/nekozame-darkreader.json"
+    ok "helium. import from ~/Downloads, just once:"
+    echo "    Dark Reader: Settings → Advanced → Import Settings → nekozame-darkreader.json"
+}
+
 discord() {
     local res vc tmp
     if flatpak info com.discordapp.Discord >/dev/null 2>&1; then
@@ -188,6 +199,6 @@ for r in json.load(sys.stdin):
     ok "bitwig $ver"
 }
 
-for a in ${@:-zen discord bitwig tauon heroic}; do
-    case "$a" in zen|discord|bitwig|tauon|heroic) "$a" ;; *) echo "nekozame-apps-theme [zen|discord|bitwig|tauon|heroic]" >&2; exit 1 ;; esac
+for a in ${@:-zen helium discord bitwig tauon heroic}; do
+    case "$a" in zen|helium|discord|bitwig|tauon|heroic) "$a" ;; *) echo "nekozame-apps-theme [zen|helium|discord|bitwig|tauon|heroic]" >&2; exit 1 ;; esac
 done

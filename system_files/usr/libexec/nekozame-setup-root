@@ -6,6 +6,17 @@
 #   input-group   the input group, which nekozame's shortcuts (xremap) need
 #   autologin     log you in to niri automatically at boot
 #   decky         install decky and nekozame's plugins
+#   tor           turn the tor service on (socks on 127.0.0.1:9050, for torsocks and apps)
+#   i2p           turn the i2pd router on (its http proxy on 127.0.0.1:4444, console on :7070)
+#   firewall      nekozame's firewall zone: nothing in from the local network, tailscale trusted
+#   lan-steam     steam remote play open to the local network
+#   lan-sunshine  sunshine's streaming open to the local network
+#   privacy-hostname, privacy-ipv6, privacy-dns   the wi-fi and dns privacy settings
+#   hardening-balanced, hardening-strict, hardening-off         the kernel's hardening level
+#   share         connect the network share with your games (the Games tab's answers, in a
+#                 file only you can read in /run/user, deleted once read)
+#   music         layer the DAWs and plugins picked in the Music tab (from the user's own
+#                 music-production.conf, only names from nekozame's checklist)
 # Copyright (C) 2026 purplekairi1312. GPL-3.0-or-later.
 set -uo pipefail
 [ -n "${PKEXEC_UID:-}" ] || { echo "run through pkexec" >&2; exit 2; }
@@ -36,9 +47,56 @@ s += f'\n[initial_session]\nuser = "{sys.argv[1]}"\ncommand = "niri-session"\n'
 open(p, "w").write(s)
 PY
             fi ;;
+        share)
+            step "Network share"
+            f="/run/user/$PKEXEC_UID/nekozame-setup-share"
+            if [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %u "$f")" = "$PKEXEC_UID" ]; then
+                { read -r server; read -r share; read -r suser; read -r pass; } < "$f"
+                rm -f "$f"
+                printf '%s\n' "$pass" | /usr/libexec/nekozame-mount-share "$server" "$share" "$suser" || fail=1
+            else
+                fail=1
+            fi ;;
+        music)
+            step "Music production"
+            /usr/bin/nekozame-music-production layer "$user" || fail=1 ;;
         decky)
             step "Decky"
             /usr/libexec/nekozame-decky || fail=1 ;;
+        tor)
+            step "Tor"
+            systemctl enable --now tor.service || fail=1 ;;
+        i2p)
+            step "I2P"
+            systemctl enable --now i2pd.service || fail=1 ;;
+        firewall)
+            step "Firewall"
+            firewall-cmd --set-default-zone=nekozame \
+                && firewall-cmd --permanent --zone=trusted --add-interface=tailscale0 \
+                && firewall-cmd --reload || fail=1 ;;
+        lan-steam)
+            step "Steam Remote Play on the local network"
+            firewall-cmd --permanent --zone=nekozame --add-service=steam-streaming && firewall-cmd --reload || fail=1 ;;
+        lan-sunshine)
+            step "Sunshine on the local network"
+            firewall-cmd --permanent --zone=nekozame --add-service=nekozame-sunshine && firewall-cmd --reload || fail=1 ;;
+        privacy-hostname|privacy-ipv6)
+            step "Privacy: ${job#privacy-}"
+            f=wifi-hostname; [ "$job" = privacy-ipv6 ] && f=ipv6-privacy
+            install -Dm644 "/usr/share/nekozame-os/privacy/$f.conf" "/etc/NetworkManager/conf.d/90-nekozame-$f.conf" \
+                && nmcli general reload conf || fail=1 ;;
+        privacy-dns)
+            step "Encrypted DNS"
+            install -Dm644 /usr/share/nekozame-os/privacy/dns-tls.conf /etc/systemd/resolved.conf.d/90-nekozame-dns-tls.conf \
+                && systemctl restart systemd-resolved || fail=1 ;;
+        hardening-balanced|hardening-strict)
+            step "Hardening: ${job#hardening-}"
+            install -Dm644 "/usr/share/nekozame-os/hardening/${job#hardening-}.conf" /etc/sysctl.d/90-nekozame-hardening.conf \
+                && sysctl -q -p /etc/sysctl.d/90-nekozame-hardening.conf || fail=1 ;;
+        hardening-off)
+            step "Hardening: off"
+            rm -f /etc/sysctl.d/90-nekozame-hardening.conf
+            echo "back to the defaults after the next restart" ;;
         *)
             echo "unknown job: $job" >&2; fail=1 ;;
     esac
