@@ -58,7 +58,10 @@ def choose_one(header, rows, selected):
     """rows: [label]; returns the chosen label (Esc keeps the selected one)."""
     if HAVE_GUM:
         argv = ["gum", "choose", "--header", header, "--height", "12"]
-        if selected:
+        if selected and "," in selected:
+            # gum splits --selected at commas: the marked row goes first, where the cursor starts
+            rows = [selected] + [r for r in rows if r != selected]
+        elif selected:
             argv += ["--selected", selected]
         r = subprocess.run(argv + rows, stdout=subprocess.PIPE, text=True)
         return r.stdout.strip() or selected
@@ -89,7 +92,7 @@ def ask_options(item):
         if o.kind == "menu":
             names = dict(o.values)
             pick = choose_one(head, list(names.values()), names.get(o.value))
-            o.value = next(k for k, v in names.items() if v == pick)
+            o.value = next((k for k, v in names.items() if v == pick), o.value)
         elif o.kind == "ticks":
             names = dict(o.values)
             picked = choose_many(head, list(names.values()), [names[v] for v in o.value if v in names])
