@@ -350,6 +350,10 @@ if [ "${VARIANT:-amd}" = deck ]; then
     grep -q '^systemUpdateCommand=/usr/libexec/uupd-update' "$U/config.ini"
     D=/usr/share/applications/io.github.rfrench3.bazzite-updater.desktop
     sed -i -e '/^Name\[/d' -e 's/^Name=.*/Name=nekozame Updater/' -e 's/^Icon=.*/Icon=nekozame/' "$D"
+    # bazzite's deck leaves updates to game mode's button, so a deck that sits unused
+    # for weeks falls behind. the daily timer downloads and stages the update by itself
+    # (never restarts; uupd skips on low battery or a busy system)
+    systemctl enable uupd.timer
 fi
 
 ### Game mode's startup and suspend videos: the same underwater loop, in place of
