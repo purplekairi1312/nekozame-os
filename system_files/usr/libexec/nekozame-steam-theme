@@ -130,11 +130,7 @@ def background():
 
 
 HOME_OFF = ("(() => { window.__nekozameHomeObs?.disconnect(); window.__nekozameHomeObs = null;"
-            " window.__nekozameHome = null;"
-            " for (const e of document.querySelectorAll('[data-nekozame-hidden]')) {"
-            " e.style.removeProperty('display'); e.removeAttribute('data-nekozame-hidden'); }"
-            " for (const e of document.querySelectorAll('[data-nekozame-moved]')) {"
-            " e.style.removeProperty('transform'); e.removeAttribute('data-nekozame-moved'); } })()")
+            " window.__nekozameHome = null; window.__nekozameHomeUndo?.(); })()")
 
 
 def put_home(ws_url):
