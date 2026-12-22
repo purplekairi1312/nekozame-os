@@ -20,6 +20,9 @@
 #   nekozame-steam-look music on                 the sound set's music too, on home, the
 #                                                library and search (never in a game)
 #   nekozame-steam-look music off                no music (the default)
+#   nekozame-steam-look font w95                 steam drawn in W95FA (windows 95 style),
+#                                                or opendyslexic (OpenDyslexic Nerd Font)
+#   nekozame-steam-look font steam               steam's own font (the default)
 set -euo pipefail
 CONF="$HOME/.config/nekozame/steam.json"
 mkdir -p "$(dirname "$CONF")"
@@ -35,17 +38,19 @@ s[key] = float(value) if key == "dim" else value
 json.dump(s, open(path, "w"), indent=2)
 PY
 }
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
     "")
         python3 -c 'import json,sys
 try: s = json.load(open(sys.argv[1]))
 except (OSError, ValueError): s = {}
 print("Background:", s.get("background", "off"), "| dim:", s.get("dim", 0.35), "| home:", s.get("home", "steam"))
-print("Sounds:", s.get("sounds", "off"), "| music:", s.get("music", "off"))' "$CONF" ;;
+print("Sounds:", s.get("sounds", "off"), "| music:", s.get("music", "off"), "| font:", s.get("font", "steam"))' "$CONF" ;;
     dim) set_key dim "${2:?a number from 0 to 0.9}" ;;
     home)
         case "${2:-}" in games|steam) set_key home "$2" ;; *) usage; exit 2 ;; esac ;;
+    font)
+        case "${2:-}" in steam|w95|opendyslexic) set_key font "$2" ;; *) usage; exit 2 ;; esac ;;
     music)
         case "${2:-}" in on|off) set_key music "$2" ;; *) usage; exit 2 ;; esac ;;
     sounds)

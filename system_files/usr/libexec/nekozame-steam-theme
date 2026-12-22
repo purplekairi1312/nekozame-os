@@ -18,6 +18,12 @@ JS = "/usr/share/nekozame-os/steam/nekozame.js"  # swaps the colours steam sets 
 BG_JS = "/usr/share/nekozame-os/steam/background.js"
 HOME_JS = "/usr/share/nekozame-os/steam/home.js"  # only your games on home, in the middle
 SOUNDS_JS = "/usr/share/nekozame-os/steam/sounds.js"  # a sound set: menu sounds and music
+FONTS = "/usr/share/nekozame-os/steam/fonts"
+# fonts steam can be drawn in instead of its own (steam.json "font"): file for each weight
+FONT_CHOICES = {
+    "w95": {400: "w95fa.woff2", 700: "w95fa.woff2"},
+    "opendyslexic": {400: "opendyslexic-nerd-regular.woff2", 700: "opendyslexic-nerd-bold.woff2"},
+}
 BACKGROUNDS = "/usr/share/nekozame-os/steam/backgrounds"
 SETTINGS = os.path.expanduser("~/.config/nekozame/steam.json")
 PORT = 8080
@@ -211,8 +217,11 @@ def other_audio():
         out = subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"], capture_output=True,
                              text=True, timeout=3).stdout
         for stream in json.loads(out or "[]"):
-            binary = stream.get("properties", {}).get("application.process.binary")
-            if binary and binary not in ("steamwebhelper", "steam") and not stream.get("corked"):
+            props = stream.get("properties", {})
+            # a program's own name, or (alsa programs, nekozame-tunes on the deck) the name
+            # pipewire gives it; streams with neither are pipewire's own (filters)
+            who = props.get("application.process.binary") or props.get("application.name")
+            if who and who not in ("steamwebhelper", "steam", "Chromium") and not stream.get("corked"):
                 return True
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
@@ -227,6 +236,38 @@ def gate_music(ws_url):
         return
     if str(s.get("sounds") or "off") != "off" and str(s.get("music", "off")) == "on":
         evaluate(ws_url, "window.__nekozameSnd?.setOther?.(%s)" % json.dumps(other_audio()))
+
+
+def put_font(ws_url):
+    """steam drawn in the font steam.json asks for ("font": steam, w95 or opendyslexic):
+    the files handed over once per page, then a stylesheet that uses them"""
+    try:
+        pick = str(json.load(open(SETTINGS)).get("font") or "steam")
+    except (OSError, ValueError):
+        pick = "steam"
+    files = FONT_CHOICES.get(pick)
+    if not files:
+        if evaluate(ws_url, "!!document.getElementById('nekozame-font')", answer=True):
+            evaluate(ws_url, "document.getElementById('nekozame-font')?.remove(); window.__nekozameFont = null")
+        return
+    try:
+        key = "%s:%s" % (pick, ":".join(str(os.path.getmtime(os.path.join(FONTS, f))) for f in files.values()))
+    except OSError:
+        return
+    there = "window.__nekozameFont === %s && !!document.getElementById('nekozame-font')" % json.dumps(key)
+    if evaluate(ws_url, there, answer=True) is True:
+        return
+    for f in set(files.values()):
+        hand_over(ws_url, "__nekozameFontUrls", f, open(os.path.join(FONTS, f), "rb").read(), "font/woff2")
+    evaluate(ws_url, "((faces, key) => { const u = window.__nekozameFontUrls;"
+             " let s = document.getElementById('nekozame-font');"
+             " if (!s) { s = document.createElement('style'); s.id = 'nekozame-font';"
+             " (document.head || document.documentElement).appendChild(s); }"
+             " s.textContent = faces.map(([w, f]) =>"
+             " `@font-face { font-family: 'nekozame font'; font-weight: ${w}; src: url(${u[f]}); }`).join('')"
+             " + \"body, body *:not(svg):not(svg *) { font-family: 'nekozame font', 'Motiva Sans', Arial,"
+             " sans-serif !important; }\";"
+             " window.__nekozameFont = key; })(%s, %s)" % (json.dumps(list(files.items())), json.dumps(key)))
 
 
 def put_background(ws_url):
@@ -315,6 +356,7 @@ def main():
                             evaluate(ws, script)
                         if need != 0 and url.startswith("https://"):
                             hand_over_stylesheets(ws)
+                        put_font(ws)
                         if t.get("title") == "SharedJSContext":
                             put_sounds(ws)
                         if t.get("title") == "Steam Big Picture Mode":
