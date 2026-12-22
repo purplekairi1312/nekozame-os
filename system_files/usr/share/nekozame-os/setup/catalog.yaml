@@ -274,7 +274,7 @@ tabs:
               - {id: ra_user, name: RetroAchievements user, kind: text, when: "achievements=yes"}
               - {id: ra_password, name: RetroAchievements password, kind: password, when: "achievements=yes", summary: "Only used to log in, not kept"}
               - {id: hardcore, name: Hardcore mode, kind: yesno, when: "achievements=yes", summary: "No save states, rewind or cheats"}
-              - {id: steam, name: Add the games to Steam, kind: yesno, default: "yes", summary: "With Steam open; otherwise run ujust nekozame-emulation later"}
+              - {id: steam, name: Also add every game to Steam, kind: yesno, default: "no", summary: "They are all in the frontend already; a big library clutters Steam"}
               - {id: frontend, name: nekozame-emu-frontend, kind: yesno, default: "yes", summary: "Browses the whole library"}
               - {id: ports, name: Game ports and decompilations, kind: yesno, summary: "nekozame-ports: native versions of games you own, built for this computer"}
               - {id: covers, name: Download missing covers, kind: yesno, summary: "It can take a while"}

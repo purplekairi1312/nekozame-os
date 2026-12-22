@@ -170,12 +170,13 @@ fi
 step "Steam"
 if ! pgrep -x steam >/dev/null; then
     echo "  Open Steam, then run this again to add the games to it."
-elif [ -s "$HOME/.local/state/nekozame/steam-games.json" ]; then
-    nekozame-emu steam add  # only the new games
+elif python3 -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1])))' \
+        "$HOME/.local/state/nekozame/steam-games.json" 2>/dev/null; then
+    nekozame-emu steam add  # you chose them before: only the new games
+elif ask "Also add every game to Steam? (They're all in the frontend already; a big library clutters Steam.)" false STEAM; then
+    nekozame-emu steam add
 else
-    if ask "Add the games to Steam?" true STEAM; then
-        nekozame-emu steam add
-    fi
+    ok "Kept in the frontend"
 fi
 if pgrep -x steam >/dev/null && [ -d "$HOME/homebrew/plugins/TabMaster" ]; then
     nekozame-emu steam tabs

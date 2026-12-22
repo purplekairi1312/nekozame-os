@@ -727,7 +727,6 @@ class Working:
         self.tasks = []  # [label, command, status, last line]
         add = lambda label, *cmd: self.tasks.append([label, cmd, "waiting", ""])
         self.to_steam = []
-        self.steam_games = False
         for _, _, items in CATALOG:
             for key, name, _, _, _, flatpaks, steam in items:
                 if not picked.get(key) or not flatpaks:
@@ -739,7 +738,8 @@ class Working:
             add("Emulators", "nekozame-emu", "setup")
             if picked.get("library") == "nas":
                 add("Saves sync", "nekozame-saves", "sync")
-            self.steam_games = True
+            # (the games stay in the frontend: thousands of steam entries clutter its
+            # library; `nekozame-emu steam add` puts them there for whoever wants that)
         if picked.get("sunshine"):
             add("Sunshine", "env", "NEKOZAME_SETUP=1", "nekozame-sunshine")
         editor = picked.get("editor")
@@ -775,11 +775,6 @@ class Working:
                 task[2] = "ok" if p.wait() == 0 else "failed"
             except OSError as e:
                 task[2], task[3] = "failed", str(e)
-        if self.steam_games:
-            # every game in steam, each with its art, once steam is up
-            subprocess.Popen(["setsid", "-f", "sh", "-c", "until pgrep -x steam >/dev/null; do sleep 5; done; "
-                              "sleep 90; nekozame-emu steam add"],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if self.to_steam:
             # steam isn't running yet: add them to its library once it is
             subprocess.Popen(["setsid", "-f", "/usr/libexec/nekozame-add-to-steam", *self.to_steam],

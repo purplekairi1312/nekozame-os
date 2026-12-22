@@ -12,10 +12,10 @@ Your games with their emulators, art and saves, in Steam and in a frontend.
 | `nekozame-emu` | Installs the emulators, launches games, puts the library in Steam, sets up the frontend |
 | `nekozame-saves` | Syncs your saves between machines, through a folder on a share or a WebDAV server; the newest wins and old ones are kept |
 | [nekozame-emu-frontend](https://github.com/purplekairi1312/nekozame-emu-frontend) | The frontend for browsing the library: a fork of ES-DE with nekozame's theme |
-| Steam | Every game as its own entry with its art, in collections and tabs |
+| Steam | Optional: every game as its own entry with its art, in collections and tabs (off by default) |
 
 - The quick way: tick Emulation in nekozame Setup's Games tab (it asks everything there: where the games are, a NAS's login, saves, RetroAchievements, Steam, the frontend, covers), or run `ujust nekozame-emulation`, which asks the same in the terminal. The sections below explain each step and how to do it by hand.
-- On a Steam Deck, the first boot asks where your games are, with the controller: on the Deck, on a NAS (typed with the on-screen keyboard and mounted for good, saves synced there too), or later. Then it sets up the emulators for them and puts every game in Steam once Steam starts. `ujust nekozame-emulation` in Desktop Mode does the rest (video, RetroAchievements, the frontend, covers).
+- On a Steam Deck, the first boot asks where your games are, with the controller: on the Deck, on a NAS (typed with the on-screen keyboard and mounted for good, saves synced there too), or later. Then it sets up the emulators for them. The games stay in the frontend; they're only added to Steam if you ask for it (section 5). `ujust nekozame-emulation` in Desktop Mode does the rest (video, RetroAchievements, the frontend, covers).
 
 ### Without nekozame os
 
@@ -261,7 +261,7 @@ Pick where your saves live: a folder on the share (`/mnt/mynas/Emulation/saves`)
 nekozame-emu steam add
 ```
 
-Puts every game in Steam as its own entry, with its art and launch command. With a big library it takes a while. Run it again after adding games; only the new ones are added.
+Optional, and off by default: puts every game in Steam as its own entry, with its art and launch command. The frontend (section 6) already shows the whole library. A big library clutters Steam's non-Steam list and makes Steam slow, so this suits a small one. With a big library it takes a while. Once you've added games, `ujust nekozame-emulation` adds the new ones on each run; `nekozame-emu steam remove` takes them all out again.
 
 - Collections: one per system (PlayStation, Mega Drive...) and one called Emulation with all the games.
 - Tabs: with Decky's TabMaster plugin (`ujust nekozame-decky` installs it), `nekozame-emu steam tabs` sets up Apps (your other non-Steam apps, like Heroic or Tauon), Emulation (the games and emulators) and Ports (section 7). Steam's own non-Steam tab is hidden. Restart Decky (or the machine) to see them.
