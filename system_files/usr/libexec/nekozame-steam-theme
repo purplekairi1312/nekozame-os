@@ -5,11 +5,15 @@ client) through steam's debugging port, which only listens on this machine, and
 again whenever steam reloads one. nekozame-steam-theme.service runs it.
 """
 import base64
+import http.server
 import json
 import os
+import re
+import secrets
 import socket
 import subprocess
 import struct
+import threading
 import time
 import urllib.request
 
@@ -104,7 +108,96 @@ BG_OFF = ("(() => { document.getElementById('nekozame-bg')?.remove(); window.__n
           " for (const e of document.querySelectorAll('[data-nekozame-clear]')) {"
           " for (const p of ['background', 'backdrop-filter', 'visibility']) e.style.removeProperty(p);"
           " e.removeAttribute('data-nekozame-clear'); } })()")
-BG = {"key": None, "call": None, "data": None, "type": None}  # the background asked for, ready to hand to game mode
+class Files(http.server.ThreadingHTTPServer):
+    """files for steam's pages from a private address on this machine (127.0.0.1, a free
+    port, a random name per file; nothing else is served): game mode plays a background
+    video straight from it. pushing the whole video through devtools stalled game mode"""
+    daemon_threads = True
+
+    def __init__(self):
+        files = self
+
+        class Ask(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                files.answer(self, True)
+
+            def do_HEAD(self):
+                files.answer(self, False)
+
+        super().__init__(("127.0.0.1", 0), Ask)
+        self.names = {}  # random name -> (path, type)
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def url(self, path, kind):
+        """the address of a file (a new one when the file changes)"""
+        stamp = (path, os.path.getmtime(path), kind)
+        for name, had in self.names.items():
+            if had == stamp:
+                break
+        else:
+            name = secrets.token_urlsafe(18) + os.path.splitext(path)[1].lower()
+            self.names[name] = stamp
+        return "http://127.0.0.1:%d/%s" % (self.server_address[1], name)
+
+    def answer(self, ask, body):
+        got = self.names.get(ask.path.lstrip("/"))
+        try:
+            f = open(got[0], "rb")
+            size = os.fstat(f.fileno()).st_size
+        except (OSError, TypeError):
+            ask.send_error(404)
+            return
+        with f:
+            start, end = 0, size - 1
+            m = re.fullmatch(r"bytes=(\d*)-(\d*)", ask.headers.get("Range", ""))
+            if m and (m[1] or m[2]):  # a part (a video asks for parts)
+                if m[1]:
+                    start, end = int(m[1]), min(int(m[2]) if m[2] else size - 1, size - 1)
+                else:
+                    start = max(0, size - int(m[2]))
+                if start > end:
+                    ask.send_response(416)
+                    ask.send_header("Content-Range", "bytes */%d" % size)
+                    ask.end_headers()
+                    return
+                ask.send_response(206)
+                ask.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            else:
+                ask.send_response(200)
+            ask.send_header("Content-Type", got[2])
+            ask.send_header("Content-Length", str(end - start + 1))
+            ask.send_header("Accept-Ranges", "bytes")
+            ask.send_header("Access-Control-Allow-Origin", "*")
+            ask.end_headers()
+            if not body:
+                return
+            f.seek(start)
+            left = end - start + 1
+            try:
+                while left > 0:
+                    b = f.read(min(left, 1 << 16))
+                    if not b:
+                        break
+                    ask.wfile.write(b)
+                    left -= len(b)
+            except OSError:  # the page stopped reading (it has enough, or it went away)
+                pass
+
+
+FILES = None
+
+
+def files():
+    global FILES
+    if FILES is None:
+        FILES = Files()
+    return FILES
+
+
+BG = {"key": None, "call": None}  # the background asked for, ready to hand to game mode
 
 
 def background():
@@ -129,12 +222,9 @@ def background():
     if key != BG["key"] and kind:
         try:
             dim = min(max(float(s.get("dim", 0.35)), 0.0), 0.9)
-            # the file goes over in pieces into a blob in the page (a long video as one
-            # data address is too much for one devtools message); the call uses that blob
-            BG["data"] = base64.b64encode(open(path, "rb").read()).decode()
-            BG["type"] = kind[1]
-            BG["call"] = "(%s)(window.__nekozameBgUrl.url, %s, %s, %s)" % (
-                open(BG_JS).read(), json.dumps(kind[0]), dim, json.dumps(key))
+            # the page gets the file from our own little server (see Files)
+            BG["call"] = "(%s)(%s, %s, %s, %s)" % (
+                open(BG_JS).read(), json.dumps(files().url(path, kind[1])), json.dumps(kind[0]), dim, json.dumps(key))
             BG["key"] = key
         except (OSError, ValueError):
             return None
@@ -278,10 +368,6 @@ def put_background(ws_url):
         there = ("window.__nekozameBg === %s && document.getElementById('nekozame-bg')?.nextElementSibling"
                  " === document.querySelector('.BasicUI')" % json.dumps(bg["key"]))
         if evaluate(ws_url, there, answer=True) is not True:
-            k = json.dumps(bg["key"])
-            if evaluate(ws_url, "window.__nekozameBgUrl?.key === %s" % k, answer=True) is not True:
-                hand_over(ws_url, "__nekozameBgFile", "url", base64.b64decode(bg["data"]), bg["type"])
-                evaluate(ws_url, "window.__nekozameBgUrl = {key: %s, url: window.__nekozameBgFile.url}" % k)
             evaluate(ws_url, bg["call"])
     elif evaluate(ws_url, "!!document.getElementById('nekozame-bg')", answer=True):
         evaluate(ws_url, BG_OFF)  # turned off: steam's own look back
