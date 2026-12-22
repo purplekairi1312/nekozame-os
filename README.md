@@ -15,6 +15,7 @@ Opinionated immutable distro.
 - Microsoft Windows VMs with quickemu (`quickget windows 11`) on top of libvirt and virt-manager
 - Other Linux distros' apps with distrobox (an Arch, Ubuntu or Debian box, its apps in your menu)
 - A little catshark swimming as your boot screen and wallpaper, sharp on any screen shape, with the nekozame logo small, big or not at all (`ujust nekozame-wallpaper`) <3
+- Game Mode, if you want: the catshark (or your own picture or video) behind Home, Library and Search, and a Home with only your games in the middle, without the news and store bits under them (`ujust nekozame-steam-look`)
 
 On your first login, nekozame Setup opens, in five tabs:
 

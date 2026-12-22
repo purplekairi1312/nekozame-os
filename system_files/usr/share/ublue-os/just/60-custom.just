@@ -20,6 +20,11 @@ nekozame-ports:
 nekozame-audio LATENCY="status":
     /usr/bin/nekozame-audio {{ LATENCY }}
 
+# Game Mode's home: a background (nekozame's wallpaper or your own) and only your games in the middle
+[group('nekozame')]
+nekozame-steam-look *ARGS:
+    /usr/bin/nekozame-steam-look {{ ARGS }}
+
 # Install or update Decky and its plugins
 [group('nekozame')]
 nekozame-decky:

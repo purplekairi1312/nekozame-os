@@ -14,6 +14,10 @@ import urllib.request
 
 CSS = "/usr/share/nekozame-os/steam/nekozame.css"
 JS = "/usr/share/nekozame-os/steam/nekozame.js"  # swaps the colours steam sets itself
+BG_JS = "/usr/share/nekozame-os/steam/background.js"
+HOME_JS = "/usr/share/nekozame-os/steam/home.js"  # only your games on home, in the middle
+BACKGROUNDS = "/usr/share/nekozame-os/steam/backgrounds"
+SETTINGS = os.path.expanduser("~/.config/nekozame/steam.json")
 PORT = 8080
 STEAM = os.path.expanduser("~/.local/share/Steam")
 STYLE = ("(function(css){var s=document.getElementById('nekozame-theme');"
@@ -83,6 +87,79 @@ def steam_page(t):
 
 CDN = {}  # stylesheets fetched for pages that can't fetch them themselves
 
+KINDS = {".webm": ("video", "video/webm"), ".mp4": ("video", "video/mp4"), ".png": ("img", "image/png"),
+         ".jpg": ("img", "image/jpeg"), ".jpeg": ("img", "image/jpeg"), ".webp": ("img", "image/webp"),
+         ".gif": ("img", "image/gif")}
+BG_OFF = ("(() => { document.getElementById('nekozame-bg')?.remove(); window.__nekozameBg = null;"
+          " window.__nekozameBgObs?.disconnect(); window.__nekozameBgObs = null;"
+          " for (const e of document.querySelectorAll('[data-nekozame-clear]')) {"
+          " for (const p of ['background', 'backdrop-filter', 'visibility']) e.style.removeProperty(p);"
+          " e.removeAttribute('data-nekozame-clear'); } })()")
+BG = {"key": None, "call": None}  # the background asked for, ready to hand to game mode
+
+
+def background():
+    """game mode's background, as steam.json asks ("background": off, nekozame,
+    nekozame-small, nekozame-big or a picture or video of yours; "dim": 0 to 0.9;
+    set with nekozame-steam-look): the
+    call that puts it in, and a key that changes when the choice does. None: off."""
+    try:
+        s = json.load(open(SETTINGS))
+        mtime = os.path.getmtime(SETTINGS)
+    except (OSError, ValueError):
+        return None
+    pick = str(s.get("background") or "off")
+    if pick == "off":
+        return None
+    path = os.path.join(BACKGROUNDS, pick + ".webm") if pick.startswith("nekozame") else os.path.expanduser(pick)
+    kind = KINDS.get(os.path.splitext(path)[1].lower())
+    try:
+        key = f"{path}:{os.path.getmtime(path)}:{mtime}"
+    except OSError:
+        return None
+    if key != BG["key"] and kind:
+        try:
+            data = base64.b64encode(open(path, "rb").read()).decode()
+            dim = min(max(float(s.get("dim", 0.35)), 0.0), 0.9)
+            BG["call"] = "(%s)(%s, %s, %s, %s)" % (open(BG_JS).read(), json.dumps(f"data:{kind[1]};base64,{data}"),
+                                                    json.dumps(kind[0]), dim, json.dumps(key))
+            BG["key"] = key
+        except (OSError, ValueError):
+            return None
+    return BG if BG["key"] == key else None
+
+
+HOME_OFF = ("(() => { window.__nekozameHomeObs?.disconnect(); window.__nekozameHomeObs = null;"
+            " window.__nekozameHome = null;"
+            " for (const e of document.querySelectorAll('[data-nekozame-hidden]')) {"
+            " e.style.removeProperty('display'); e.removeAttribute('data-nekozame-hidden'); }"
+            " for (const e of document.querySelectorAll('[data-nekozame-moved]')) {"
+            " e.style.removeProperty('transform'); e.removeAttribute('data-nekozame-moved'); } })()")
+
+
+def put_home(ws_url):
+    """home with only your games, centred, when steam.json asks for it ("home": "games")"""
+    try:
+        games = json.load(open(SETTINGS)).get("home") == "games"
+    except (OSError, ValueError):
+        games = False
+    key = "games:%s" % os.path.getmtime(HOME_JS) if games else None
+    has = evaluate(ws_url, "window.__nekozameHome || null", answer=True)
+    if games and has != key:
+        evaluate(ws_url, "(%s)(%s)" % (open(HOME_JS).read(), json.dumps(key)))
+    elif not games and has:
+        evaluate(ws_url, HOME_OFF)
+
+
+def put_background(ws_url):
+    """the background into game mode's window, once (a page that has it is only asked)"""
+    bg = background()
+    if bg:
+        if evaluate(ws_url, "window.__nekozameBg === %s" % json.dumps(bg["key"]), answer=True) is not True:
+            evaluate(ws_url, bg["call"])
+    elif evaluate(ws_url, "!!document.getElementById('nekozame-bg')", answer=True):
+        evaluate(ws_url, BG_OFF)  # turned off: steam's own look back
+
 
 def hand_over_stylesheets(ws_url):
     """web pages (the store) load their styles from steam's cdn, which pages can't
@@ -148,6 +225,9 @@ def main():
                             evaluate(ws, script)
                         if need != 0 and url.startswith("https://"):
                             hand_over_stylesheets(ws)
+                        if t.get("title") == "Steam Big Picture Mode":
+                            put_background(ws)
+                            put_home(ws)
                         if need == 0:
                             settled[page] = (url, now)
                     except OSError:

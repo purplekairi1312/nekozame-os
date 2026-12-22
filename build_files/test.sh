@@ -33,6 +33,7 @@ check "nekozame in gtk and qt apps" 'test -s /usr/share/Kvantum/nekozame/nekozam
 check "kde's nekozame look" 'test -s /usr/share/plasma/desktoptheme/nekozame/widgets/panel-background.svg && test -s /usr/share/aurorae/themes/nekozame/close.svg && test -s /usr/share/plasma/look-and-feel/org.nekozame.desktop/contents/defaults && test -s /usr/share/icons/hicolor/256x256/apps/nekozame.png'
 check "the nekozame pointer, the default" 'test -e /usr/share/icons/nekozame-cursors/cursors/left_ptr && test -e /usr/share/icons/nekozame-cursors/cursors/hand2 && grep -q "Inherits=nekozame-cursors" /usr/share/icons/default/index.theme'
 check "nekozame in steam" 'test -s /usr/share/nekozame-os/steam/nekozame.css && test -x /usr/libexec/nekozame-steam-theme && test -L /etc/systemd/user/default.target.wants/nekozame-steam-theme.service'
+check "game mode look options" 'test -x /usr/bin/nekozame-steam-look && test -s /usr/share/nekozame-os/steam/background.js && test -s /usr/share/nekozame-os/steam/home.js && test -s /usr/share/nekozame-os/steam/backgrounds/nekozame.webm'
 check "emulation" 'test -x /usr/bin/nekozame-emu && /usr/bin/nekozame-emu systems >/dev/null'
 check "the network share helper, for the first boot" 'test -x /usr/libexec/nekozame-mount-share && test -s /usr/share/polkit-1/actions/org.nekozame.mount-share.policy'
 check "vencord after discord updates" 'test -x /usr/libexec/nekozame-vencord && test -L /etc/systemd/user/timers.target.wants/nekozame-vencord.timer && test -L /etc/systemd/system/timers.target.wants/nekozame-vencord-system.timer'

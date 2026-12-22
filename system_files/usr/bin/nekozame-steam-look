@@ -1,0 +1,55 @@
+#!/bin/bash
+# nekozame-steam-look: game mode's home, as you like it (nekozame-steam-theme puts it in;
+# no decky needed). both are off by default: steam's own look.
+#
+#   nekozame-steam-look                          what's set
+#   nekozame-steam-look background off           steam's own background
+#   nekozame-steam-look background nekozame      nekozame os's wallpaper (also
+#                                                nekozame-small, nekozame-big: with the logo)
+#   nekozame-steam-look background FILE          your own picture or video (png, jpg,
+#                                                webp, gif, webm, mp4)
+#   nekozame-steam-look dim 0.5                  how much darker it's drawn (0 to 0.9)
+#   nekozame-steam-look home games               home shows only your games, in the
+#                                                middle (no what's new, friends' activity
+#                                                or recommendations under them)
+#   nekozame-steam-look home steam               steam's own home
+set -euo pipefail
+CONF="$HOME/.config/nekozame/steam.json"
+mkdir -p "$(dirname "$CONF")"
+set_key() {
+    python3 - "$CONF" "$1" "$2" <<'PY'
+import json, sys
+path, key, value = sys.argv[1:]
+try:
+    s = json.load(open(path))
+except (OSError, ValueError):
+    s = {}
+s[key] = float(value) if key == "dim" else value
+json.dump(s, open(path, "w"), indent=2)
+PY
+}
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+case "${1:-}" in
+    "")
+        python3 -c 'import json,sys
+try: s = json.load(open(sys.argv[1]))
+except (OSError, ValueError): s = {}
+print("Background:", s.get("background", "off"), "| dim:", s.get("dim", 0.35), "| home:", s.get("home", "steam"))' "$CONF" ;;
+    dim) set_key dim "${2:?a number from 0 to 0.9}" ;;
+    home)
+        case "${2:-}" in games|steam) set_key home "$2" ;; *) usage; exit 2 ;; esac ;;
+    background)
+        case "${2:-}" in
+            off|nekozame|nekozame-small|nekozame-big) set_key background "$2" ;;
+            "") usage; exit 2 ;;
+            *)
+                f=$(realpath -- "$2")
+                [ -f "$f" ] || { echo "No such file: $2" >&2; exit 1; }
+                case "${f,,}" in
+                    *.png|*.jpg|*.jpeg|*.webp|*.gif|*.webm|*.mp4) set_key background "$f" ;;
+                    *) echo "Not a picture or video Steam can show: $2" >&2; exit 1 ;;
+                esac ;;
+        esac ;;
+    -h|--help) usage ;;
+    *) usage; exit 2 ;;
+esac
