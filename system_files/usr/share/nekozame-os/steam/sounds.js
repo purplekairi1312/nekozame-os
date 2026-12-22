@@ -3,7 +3,8 @@
 // shared page, where game mode's own menu sounds are played: the set's player (an audio
 // worklet registered as "soundset") gets the set's files, game mode's menu sounds named in
 // the set's "nav" go to the set instead, and the set's music (if it has one, and you turned
-// it on) plays while home, the library or search is on screen, never in a game.
+// it on) plays while home, the library or search is on screen, never in a game, and pauses
+// while other music plays (nekozame-tunes, a browser: nekozame-steam-theme tells it).
 // the files were handed over before this runs: window.__nekozameSndFiles, name -> bytes.
 (function (key, cfg) {
   const st = (window.__nekozameSnd ||= {});
@@ -48,7 +49,7 @@
   };
   const inGame = () => { try { return SteamUIStore.RunningApps.length > 0; } catch (e) { return false; } };
   const tick = () => {
-    const want = !!(cfg.music && st.music && ready && ROUTES.test(where()) && !inGame());
+    const want = !!(cfg.music && st.music && !st.other && ready && ROUTES.test(where()) && !inGame());
     if (want !== playing) {
       playing = want;
       if (want) ctx.resume();
@@ -59,7 +60,9 @@
 
   st.key = key;
   st.music = !!cfg.musicOn;
+  st.other = false;
   st.setMusic = (on) => { st.music = !!on; tick(); };
+  st.setOther = (on) => { if (st.other !== !!on) { st.other = !!on; tick(); } };
   st.state = () => ({ ready, playing, error, context: ctx.state });  // for checking from outside
   st.off = () => {
     clearInterval(timer);
@@ -67,7 +70,7 @@
     try { node?.disconnect(); } catch (e) {}
     ctx.close();
     URL.revokeObjectURL(url);
-    st.key = null; st.off = null; st.setMusic = null; st.state = null;
+    st.key = null; st.off = null; st.setMusic = null; st.setOther = null; st.state = null;
   };
   return "ok";
 })

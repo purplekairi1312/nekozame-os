@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import socket
+import subprocess
 import struct
 import time
 import urllib.request
@@ -203,6 +204,31 @@ def put_sounds(ws_url):
     evaluate(ws_url, "window.__nekozameSnd?.setMusic?.(%s)" % json.dumps(music))
 
 
+def other_audio():
+    """is something besides steam playing sound (nekozame-tunes, a browser, a player)?
+    a paused player's stream is corked, so only what is really playing counts"""
+    try:
+        out = subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"], capture_output=True,
+                             text=True, timeout=3).stdout
+        for stream in json.loads(out or "[]"):
+            binary = stream.get("properties", {}).get("application.process.binary")
+            if binary and binary not in ("steamwebhelper", "steam") and not stream.get("corked"):
+                return True
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def gate_music(ws_url):
+    """every second: the sound set's music pauses while other music plays"""
+    try:
+        s = json.load(open(SETTINGS))
+    except (OSError, ValueError):
+        return
+    if str(s.get("sounds") or "off") != "off" and str(s.get("music", "off")) == "on":
+        evaluate(ws_url, "window.__nekozameSnd?.setOther?.(%s)" % json.dumps(other_audio()))
+
+
 def put_background(ws_url):
     """the background into game mode's window, once (a page that has it is only asked)"""
     bg = background()
@@ -272,6 +298,11 @@ def main():
                     # a page that has it all is left alone for a few seconds (asking every
                     # page every second kept the deck's processor busy for nothing); a new
                     # page, or one that went somewhere else, is done at once
+                    if t.get("title") == "SharedJSContext":
+                        try:
+                            gate_music(ws)
+                        except OSError:
+                            pass
                     was = settled.get(page)
                     if was and was[0] == url and now - was[1] < RECHECK:
                         continue
