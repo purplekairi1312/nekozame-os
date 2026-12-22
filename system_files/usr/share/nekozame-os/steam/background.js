@@ -3,10 +3,17 @@
 // class names are hashed and change with each update, so none are used: the page's
 // full-window layers are found by their size and made see-through.
 (function (src, kind, dim, key) {
-  const ROUTES = /\/routes\/(library\/home|library|search)/;
+  const ROUTES = /^(\/routes)?\/(library|search)/;
+  // where game mode is: its router's place (the window's own address doesn't follow it)
+  const path = () => {
+    try { return (window.opener || window).SteamUIStore.WindowStore.GamepadUIMainWindowInstance.m_history.location.pathname; }
+    catch (e) { return location.pathname; }
+  };
   const doc = document, root = doc.querySelector(".BasicUI");
   if (!root) return "no BasicUI";
   let bg = doc.getElementById("nekozame-bg");
+  // (steam draws its interface anew now and then: a background left beside an old one, out)
+  if (bg && bg.nextElementSibling !== root) { bg.remove(); bg = null; }
   if (!bg) {
     bg = doc.createElement("div");
     bg.id = "nekozame-bg";
@@ -29,7 +36,7 @@
   window.__nekozameBg = key;
   const W = () => innerWidth * 0.9, H = () => innerHeight * 0.5;
   const clear = () => {
-    const on = ROUTES.test(location.href);
+    const on = ROUTES.test(path());
     bg.style.display = on ? "block" : "none";
     if (kind === "video") on ? media.play().catch(() => {}) : media.pause();
     for (const e of root.querySelectorAll("[data-nekozame-clear]")) {
@@ -56,11 +63,10 @@
       if (hit) e.setAttribute("data-nekozame-clear", "");
     }
   };
-  if (!window.__nekozameBgObs) {
-    let t = 0;
-    window.__nekozameBgObs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(clear, 150); });
-    window.__nekozameBgObs.observe(root, { childList: true, subtree: true });
-  }
+  window.__nekozameBgObs?.disconnect();
+  let t = 0;
+  window.__nekozameBgObs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(clear, 150); });
+  window.__nekozameBgObs.observe(root, { childList: true, subtree: true });
   clear();
   return "ok " + root.querySelectorAll("[data-nekozame-clear]").length;
 })

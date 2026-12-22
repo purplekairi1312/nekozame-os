@@ -114,7 +114,7 @@ def background():
     path = os.path.join(BACKGROUNDS, pick + ".webm") if pick.startswith("nekozame") else os.path.expanduser(pick)
     kind = KINDS.get(os.path.splitext(path)[1].lower())
     try:
-        key = f"{path}:{os.path.getmtime(path)}:{mtime}"
+        key = f"{path}:{os.path.getmtime(path)}:{mtime}:{os.path.getmtime(BG_JS)}"
     except OSError:
         return None
     if key != BG["key"] and kind:
@@ -140,10 +140,10 @@ def put_home(ws_url):
     except (OSError, ValueError):
         games = False
     key = "games:%s" % os.path.getmtime(HOME_JS) if games else None
-    has = evaluate(ws_url, "window.__nekozameHome || null", answer=True)
+    has = evaluate(ws_url, "(window.__nekozameHomeRoot?.isConnected && window.__nekozameHome) || null", answer=True)
     if games and has != key:
         evaluate(ws_url, "(%s)(%s)" % (open(HOME_JS).read(), json.dumps(key)))
-    elif not games and has:
+    elif not games and evaluate(ws_url, "window.__nekozameHome || null", answer=True):
         evaluate(ws_url, HOME_OFF)
 
 
@@ -151,7 +151,10 @@ def put_background(ws_url):
     """the background into game mode's window, once (a page that has it is only asked)"""
     bg = background()
     if bg:
-        if evaluate(ws_url, "window.__nekozameBg === %s" % json.dumps(bg["key"]), answer=True) is not True:
+        # (still there: steam sometimes draws its whole interface anew, ours gone with it)
+        there = ("window.__nekozameBg === %s && document.getElementById('nekozame-bg')?.nextElementSibling"
+                 " === document.querySelector('.BasicUI')" % json.dumps(bg["key"]))
+        if evaluate(ws_url, there, answer=True) is not True:
             evaluate(ws_url, bg["call"])
     elif evaluate(ws_url, "!!document.getElementById('nekozame-bg')", answer=True):
         evaluate(ws_url, BG_OFF)  # turned off: steam's own look back

@@ -6,6 +6,11 @@
 (function (key) {
   const doc = document;
   window.__nekozameHome = key;
+  // where game mode is: its router's place (the window's own address doesn't follow it)
+  const path = () => {
+    try { return (window.opener || window).SteamUIStore.WindowStore.GamepadUIMainWindowInstance.m_history.location.pathname; }
+    catch (e) { return location.pathname; }
+  };
   const EASE = "cubic-bezier(.2,.8,.2,1)";
   if (!doc.getElementById("nekozame-home-style")) {
     const st = doc.createElement("style");
@@ -25,7 +30,7 @@
   window.__nekozameHomeUndo = () => { undo(); doc.getElementById("nekozame-home-style")?.remove(); };
   let section = null;
   const apply = () => {
-    const home = /\/routes\/library\/home/.test(location.href);
+    const home = /\/library\/home/.test(path());
     const grid = home && doc.querySelector(".BasicUI .ReactVirtualized__Grid");
     if (!grid) { section = null; return undo(); }
     // up to the page's scroller: everything after the games' branch tucked away
@@ -61,7 +66,8 @@
   if (window.__nekozameHomeObs) window.__nekozameHomeObs.disconnect();
   let t = 0;
   window.__nekozameHomeObs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(apply, 150); });
-  window.__nekozameHomeObs.observe(doc.querySelector(".BasicUI") || doc.body, { childList: true, subtree: true });
+  window.__nekozameHomeRoot = doc.querySelector(".BasicUI") || doc.body;
+  window.__nekozameHomeObs.observe(window.__nekozameHomeRoot, { childList: true, subtree: true });
   apply();
   return "ok";
 })
