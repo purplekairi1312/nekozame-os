@@ -13,6 +13,13 @@
 #                                                middle (no what's new, friends' activity
 #                                                or recommendations under them)
 #   nekozame-steam-look home steam               steam's own home
+#   nekozame-steam-look sounds FOLDER            a sound set (a folder with a soundset.json:
+#                                                its player, files, and which of game
+#                                                mode's menu sounds it replaces)
+#   nekozame-steam-look sounds off               steam's own menu sounds
+#   nekozame-steam-look music on                 the sound set's music too, on home, the
+#                                                library and search (never in a game)
+#   nekozame-steam-look music off                no music (the default)
 set -euo pipefail
 CONF="$HOME/.config/nekozame/steam.json"
 mkdir -p "$(dirname "$CONF")"
@@ -28,16 +35,28 @@ s[key] = float(value) if key == "dim" else value
 json.dump(s, open(path, "w"), indent=2)
 PY
 }
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
     "")
         python3 -c 'import json,sys
 try: s = json.load(open(sys.argv[1]))
 except (OSError, ValueError): s = {}
-print("Background:", s.get("background", "off"), "| dim:", s.get("dim", 0.35), "| home:", s.get("home", "steam"))' "$CONF" ;;
+print("Background:", s.get("background", "off"), "| dim:", s.get("dim", 0.35), "| home:", s.get("home", "steam"))
+print("Sounds:", s.get("sounds", "off"), "| music:", s.get("music", "off"))' "$CONF" ;;
     dim) set_key dim "${2:?a number from 0 to 0.9}" ;;
     home)
         case "${2:-}" in games|steam) set_key home "$2" ;; *) usage; exit 2 ;; esac ;;
+    music)
+        case "${2:-}" in on|off) set_key music "$2" ;; *) usage; exit 2 ;; esac ;;
+    sounds)
+        case "${2:-}" in
+            off) set_key sounds off ;;
+            "") usage; exit 2 ;;
+            *)
+                d=$(realpath -- "$2")
+                [ -f "$d/soundset.json" ] || { echo "No soundset.json in: $2" >&2; exit 1; }
+                set_key sounds "$d" ;;
+        esac ;;
     background)
         case "${2:-}" in
             off|nekozame|nekozame-small|nekozame-big) set_key background "$2" ;;

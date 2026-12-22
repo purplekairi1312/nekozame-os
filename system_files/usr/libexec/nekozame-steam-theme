@@ -16,6 +16,7 @@ CSS = "/usr/share/nekozame-os/steam/nekozame.css"
 JS = "/usr/share/nekozame-os/steam/nekozame.js"  # swaps the colours steam sets itself
 BG_JS = "/usr/share/nekozame-os/steam/background.js"
 HOME_JS = "/usr/share/nekozame-os/steam/home.js"  # only your games on home, in the middle
+SOUNDS_JS = "/usr/share/nekozame-os/steam/sounds.js"  # a sound set: menu sounds and music
 BACKGROUNDS = "/usr/share/nekozame-os/steam/backgrounds"
 SETTINGS = os.path.expanduser("~/.config/nekozame/steam.json")
 PORT = 8080
@@ -48,7 +49,8 @@ def evaluate(ws_url, expression, answer=False, wait=False):
                                 bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else
                                 bytes([0x80 | 127]) + struct.pack(">Q", n))
         mask = os.urandom(4)
-        s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+        masked = (int.from_bytes(payload, "big") ^ int.from_bytes((mask * (n // 4 + 1))[:n], "big")).to_bytes(n, "big")
+        s.sendall(head + mask + masked)
         if not answer:
             s.recv(65536)  # the answer; nothing in it we need
             return None
@@ -95,7 +97,7 @@ BG_OFF = ("(() => { document.getElementById('nekozame-bg')?.remove(); window.__n
           " for (const e of document.querySelectorAll('[data-nekozame-clear]')) {"
           " for (const p of ['background', 'backdrop-filter', 'visibility']) e.style.removeProperty(p);"
           " e.removeAttribute('data-nekozame-clear'); } })()")
-BG = {"key": None, "call": None}  # the background asked for, ready to hand to game mode
+BG = {"key": None, "call": None, "data": None, "type": None}  # the background asked for, ready to hand to game mode
 
 
 def background():
@@ -119,10 +121,13 @@ def background():
         return None
     if key != BG["key"] and kind:
         try:
-            data = base64.b64encode(open(path, "rb").read()).decode()
             dim = min(max(float(s.get("dim", 0.35)), 0.0), 0.9)
-            BG["call"] = "(%s)(%s, %s, %s, %s)" % (open(BG_JS).read(), json.dumps(f"data:{kind[1]};base64,{data}"),
-                                                    json.dumps(kind[0]), dim, json.dumps(key))
+            # the file goes over in pieces into a blob in the page (a long video as one
+            # data address is too much for one devtools message); the call uses that blob
+            BG["data"] = base64.b64encode(open(path, "rb").read()).decode()
+            BG["type"] = kind[1]
+            BG["call"] = "(%s)(window.__nekozameBgUrl.url, %s, %s, %s)" % (
+                open(BG_JS).read(), json.dumps(kind[0]), dim, json.dumps(key))
             BG["key"] = key
         except (OSError, ValueError):
             return None
@@ -147,6 +152,57 @@ def put_home(ws_url):
         evaluate(ws_url, HOME_OFF)
 
 
+def hand_over(ws_url, where, name, data, kind=None):
+    """bytes into the page, in pieces (one devtools message can't take a big file):
+    window[where][name] = the bytes (a Uint8Array), or with kind a blob address"""
+    b64 = base64.b64encode(data).decode()
+    evaluate(ws_url, "window.__nekozameParts = []")
+    step = 4 << 20  # base64 characters per message
+    for i in range(0, len(b64), step):
+        evaluate(ws_url, "window.__nekozameParts.push(%s)" % json.dumps(b64[i:i + step]))
+    evaluate(ws_url, "(() => { const parts = window.__nekozameParts.map(b => {"
+             " const s = atob(b), a = new Uint8Array(s.length);"
+             " for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; });"
+             " window.__nekozameParts = null; const w = (window[%s] ||= {});"
+             " if (%s) { if (w[%s]) URL.revokeObjectURL(w[%s]); w[%s] = URL.createObjectURL(new Blob(parts, {type: %s})); }"
+             " else { const n = parts.reduce((t, p) => t + p.length, 0), all = new Uint8Array(n); let o = 0;"
+             " for (const p of parts) { all.set(p, o); o += p.length; } w[%s] = all; } })()"
+             % (json.dumps(where), "true" if kind else "false", json.dumps(name), json.dumps(name), json.dumps(name),
+                json.dumps(kind or ""), json.dumps(name)))
+
+
+def put_sounds(ws_url):
+    """the sound set steam.json asks for ("sounds": a folder with a soundset.json, or off;
+    "music": on or off) into steam's shared page, where game mode plays its menu sounds"""
+    try:
+        s = json.load(open(SETTINGS))
+    except (OSError, ValueError):
+        s = {}
+    folder = os.path.expanduser(str(s.get("sounds") or "off"))
+    music = str(s.get("music", "off")) == "on"
+    cfg = None
+    if folder != "off":
+        try:
+            cfg = json.load(open(os.path.join(folder, "soundset.json")))
+            names = [cfg["worklet"]] + [n for n in cfg.get("files", []) if n != cfg["worklet"]]
+            key = "%s:%s" % (folder, ":".join(str(os.path.getmtime(os.path.join(folder, n))) for n in names)) + \
+                  ":%s" % os.path.getmtime(SOUNDS_JS)
+        except (OSError, ValueError, KeyError, TypeError):
+            cfg = None
+    if cfg is None:
+        if evaluate(ws_url, "!!window.__nekozameSnd?.key", answer=True):
+            evaluate(ws_url, "window.__nekozameSnd.off()")  # off: steam's own sounds back
+        return
+    if evaluate(ws_url, "window.__nekozameSnd?.key === %s" % json.dumps(key), answer=True) is not True:
+        evaluate(ws_url, "window.__nekozameSndFiles = {}")
+        for n in names:
+            hand_over(ws_url, "__nekozameSndFiles", n, open(os.path.join(folder, n), "rb").read())
+        cfg["musicOn"] = music
+        evaluate(ws_url, "(%s)(%s, %s)" % (open(SOUNDS_JS).read(), json.dumps(key), json.dumps(cfg)))
+        evaluate(ws_url, "window.__nekozameSndFiles = null")
+    evaluate(ws_url, "window.__nekozameSnd?.setMusic?.(%s)" % json.dumps(music))
+
+
 def put_background(ws_url):
     """the background into game mode's window, once (a page that has it is only asked)"""
     bg = background()
@@ -155,6 +211,10 @@ def put_background(ws_url):
         there = ("window.__nekozameBg === %s && document.getElementById('nekozame-bg')?.nextElementSibling"
                  " === document.querySelector('.BasicUI')" % json.dumps(bg["key"]))
         if evaluate(ws_url, there, answer=True) is not True:
+            k = json.dumps(bg["key"])
+            if evaluate(ws_url, "window.__nekozameBgUrl?.key === %s" % k, answer=True) is not True:
+                hand_over(ws_url, "__nekozameBgFile", "url", base64.b64decode(bg["data"]), bg["type"])
+                evaluate(ws_url, "window.__nekozameBgUrl = {key: %s, url: window.__nekozameBgFile.url}" % k)
             evaluate(ws_url, bg["call"])
     elif evaluate(ws_url, "!!document.getElementById('nekozame-bg')", answer=True):
         evaluate(ws_url, BG_OFF)  # turned off: steam's own look back
@@ -224,6 +284,8 @@ def main():
                             evaluate(ws, script)
                         if need != 0 and url.startswith("https://"):
                             hand_over_stylesheets(ws)
+                        if t.get("title") == "SharedJSContext":
+                            put_sounds(ws)
                         if t.get("title") == "Steam Big Picture Mode":
                             put_background(ws)
                             put_home(ws)
