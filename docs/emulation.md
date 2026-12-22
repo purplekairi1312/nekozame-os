@@ -245,7 +245,9 @@ Achievements from [RetroAchievements](https://retroachievements.org) in RetroArc
 nekozame-saves setup
 ```
 
-Pick where your saves live: a folder on the share (`/mnt/mynas/Emulation/saves`) or a WebDAV server. Every machine syncs with that one place.
+Pick where your saves live: a folder on the share (`/mnt/mynas/Emulation/saves`), the same folder over ssh, or a WebDAV server. Every machine syncs with that one place.
+
+- Over ssh (`me@mynas` and the folder there): nothing to mount, so nothing goes stale; the best way from a Mac, where a background job can't read a network share without a permission prompt. It needs an ssh key that opens the machine without a password, and a GNU/Linux machine on the other end. It's the same store as the share, so some machines can use the share and others ssh.
 
 - How a save wins: nekozame remembers each save as it was at the last sync. Changed on one side only, that side's copy goes to the other. Changed on both (you played on two machines in between), the newest wins, the other is kept, and you're told.
 - Nothing is thrown away: before a save is replaced, on either side, the old one goes into its history (the last 20). `nekozame-saves history PATH` lists them, `nekozame-saves restore PATH VERSION` puts one back.
