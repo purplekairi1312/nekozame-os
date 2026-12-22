@@ -1,0 +1,5 @@
+Fonts Game Mode can be drawn in (nekozame-steam-look font), all under the SIL Open Font License 1.1:
+- w95fa-nerd.woff2: W95FA by Alina Sava (fontsarena.com/w95fa-by-alina-sava, W95FA-OFL.txt),
+  patched with the Nerd Fonts font-patcher (--complete --variable-width-glyphs), as WOFF2
+- opendyslexic-nerd-*.woff2: OpenDyslexic by Abbie Gonzalez, as the Nerd Fonts project ships it
+  (OpenDyslexic Nerd Font Propo), as WOFF2

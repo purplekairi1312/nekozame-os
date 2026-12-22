@@ -20,7 +20,7 @@
 #   nekozame-steam-look music on                 the sound set's music too, on home, the
 #                                                library and search (never in a game)
 #   nekozame-steam-look music off                no music (the default)
-#   nekozame-steam-look font w95                 steam drawn in W95FA (windows 95 style),
+#   nekozame-steam-look font w95                 steam drawn in W95FA (windows 95 style; Nerd Font),
 #                                                or opendyslexic (OpenDyslexic Nerd Font)
 #   nekozame-steam-look font steam               steam's own font (the default)
 set -euo pipefail

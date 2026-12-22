@@ -21,7 +21,7 @@ SOUNDS_JS = "/usr/share/nekozame-os/steam/sounds.js"  # a sound set: menu sounds
 FONTS = "/usr/share/nekozame-os/steam/fonts"
 # fonts steam can be drawn in instead of its own (steam.json "font"): file for each weight
 FONT_CHOICES = {
-    "w95": {400: "w95fa.woff2", 700: "w95fa.woff2"},
+    "w95": {400: "w95fa-nerd.woff2", 700: "w95fa-nerd.woff2"},
     "opendyslexic": {400: "opendyslexic-nerd-regular.woff2", 700: "opendyslexic-nerd-bold.woff2"},
 }
 BACKGROUNDS = "/usr/share/nekozame-os/steam/backgrounds"
